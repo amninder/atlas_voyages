@@ -11,25 +11,23 @@ from .core import Model, SoftDeleteMixin, active_unique_index
 from .mixins import BIG_ID, IdMixin, TimestampMixin
 
 if t.TYPE_CHECKING:
-    from .customer import Customer
-    from .payment import PaymentAttempt
+    from .payment import Payment, PaymentAttempt
     from .psp import Psp
 
 
 class PaymentMethod(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
-    """A customer's card. Holds display data only, never the card number or CVC."""
+    """A card of Atlas's traveller. Holds display data only, never the card number or CVC."""
 
     __soft_delete_cascade__ = ("tokens",)
 
-    customer_id: Mapped[int] = mapped_column(
-        BIG_ID, sa.ForeignKey("customer.id", ondelete="CASCADE"), index=True
-    )
     brand: Mapped[str] = mapped_column(sa.String(32))
     last4: Mapped[str] = mapped_column(sa.String(4))
     exp_month: Mapped[int] = mapped_column(sa.SmallInteger)
     exp_year: Mapped[int] = mapped_column(sa.SmallInteger)
 
-    customer: Mapped[Customer] = relationship(back_populates="payment_methods")
+    payments: Mapped[list[Payment]] = relationship(
+        back_populates="payment_method", passive_deletes=True
+    )
     tokens: Mapped[list[PaymentMethodToken]] = relationship(
         back_populates="payment_method",
         cascade="all, delete-orphan",

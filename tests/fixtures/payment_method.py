@@ -5,7 +5,6 @@ import factory
 from atlas_voyages.models.payment_method import PaymentMethod, PaymentMethodToken
 
 from .base import BaseFactory
-from .customer import CustomerFactory
 from .psp import PspFactory
 
 
@@ -17,7 +16,6 @@ class PaymentMethodFactory(BaseFactory):
 
         model = PaymentMethod
 
-    customer = factory.SubFactory(CustomerFactory)
     brand = "visa"
     last4 = "4242"
     exp_month = 8

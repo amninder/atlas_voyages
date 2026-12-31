@@ -1,20 +1,22 @@
 """Fixtures for :mod:`atlas_voyages.models.payment`."""
 
+import datetime as dt
+
 import factory
 
-from atlas_voyages.models.enums import AttemptOutcome
+from atlas_voyages.models.enums import AttemptOutcome, Region
 from atlas_voyages.models.payment import Payment, PaymentAttempt
 
 from .base import BaseFactory
-from .booking import BookingFactory
-from .customer import CustomerFactory
+from .payment_method import PaymentMethodFactory
 from .psp import PspFactory
 
 
 class PaymentFactory(BaseFactory):
     """Builds a pending :class:`~atlas_voyages.models.payment.Payment`.
 
-    ``requested_psp`` is left empty, as when the caller did not name a PSP.
+    ``requested_psp`` is left empty, as when the caller did not name a PSP. The
+    deadline is fixed (2026-08-10 12:05 UTC) so tests do not depend on the clock.
     """
 
     class Meta:
@@ -22,8 +24,11 @@ class PaymentFactory(BaseFactory):
 
         model = Payment
 
-    booking = factory.SubFactory(BookingFactory)
-    customer = factory.SubFactory(CustomerFactory)
+    idempotency_key = factory.Sequence(lambda n: f"payment-key-{n}")
+    merchant_reference = factory.Sequence(lambda n: f"BKG-{n:06d}")
+    region = Region.US
+    payment_method = factory.SubFactory(PaymentMethodFactory)
+    deadline_at = dt.datetime(2026, 8, 10, 12, 5, tzinfo=dt.UTC)
     currency = "USD"
     amount_minor = 1050
 

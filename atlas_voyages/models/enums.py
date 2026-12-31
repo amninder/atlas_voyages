@@ -3,30 +3,27 @@
 import enum
 
 
-class ProductType(enum.StrEnum):
-    """What a supplier sells."""
+class Region(enum.StrEnum):
+    """Where a payment comes from. It decides which PSPs may serve it."""
 
-    FLIGHT = "flight"
-    HOTEL = "hotel"
-    EXPERIENCE = "experience"
-
-
-class BookingStatus(enum.StrEnum):
-    """Lifecycle of a booking or of one item in it."""
-
-    PENDING = "pending"
-    CONFIRMED = "confirmed"
-    CANCELLED = "cancelled"
-    FAILED = "failed"
+    US = "us"
+    EU = "eu"
+    EAST_ASIA = "east_asia"
 
 
 class PaymentStatus(enum.StrEnum):
-    """Lifecycle of a payment. ``UNKNOWN`` means a PSP outcome is unresolved."""
+    """Lifecycle of a payment.
+
+    ``NEEDS_RECONCILIATION`` means a PSP outcome is unknown and cannot be looked up, so
+    the payment is never retried on its own. ``EXPIRED`` means the deadline passed
+    before any PSP accepted the charge.
+    """
 
     PENDING = "pending"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
-    UNKNOWN = "unknown"
+    EXPIRED = "expired"
+    NEEDS_RECONCILIATION = "needs_reconciliation"
     PARTIALLY_REFUNDED = "partially_refunded"
     REFUNDED = "refunded"
 
@@ -56,3 +53,11 @@ class PspHealthStatus(enum.StrEnum):
     UP = "up"
     DEGRADED = "degraded"
     DOWN = "down"
+
+
+class LedgerEntryType(enum.StrEnum):
+    """What kind of money movement a ledger entry records."""
+
+    CHARGE = "charge"
+    REFUND = "refund"
+    FEE = "fee"

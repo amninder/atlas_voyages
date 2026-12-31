@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .core import Model, SoftDeleteMixin, active_unique_index
-from .enums import PspHealthStatus
+from .enums import PspHealthStatus, Region
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
 if t.TYPE_CHECKING:
@@ -32,6 +32,9 @@ class Psp(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     priority: Mapped[int] = mapped_column(sa.Integer, server_default="100")
 
     currencies: Mapped[list[PspCurrency]] = relationship(
+        back_populates="psp", cascade="all, delete-orphan", passive_deletes=True
+    )
+    regions: Mapped[list[PspRegion]] = relationship(
         back_populates="psp", cascade="all, delete-orphan", passive_deletes=True
     )
     health_checks: Mapped[list[PspHealthCheck]] = relationship(
@@ -57,6 +60,17 @@ class PspCurrency(Model):
     currency: Mapped[str] = mapped_column(sa.String(3), primary_key=True)
 
     psp: Mapped[Psp] = relationship(back_populates="currencies")
+
+
+class PspRegion(Model):
+    """A region a PSP serves. A payment is only routed to PSPs that serve its region."""
+
+    psp_id: Mapped[int] = mapped_column(
+        BIG_ID, sa.ForeignKey("psp.id", ondelete="CASCADE"), primary_key=True
+    )
+    region: Mapped[Region] = mapped_column(enum_type(Region), primary_key=True)
+
+    psp: Mapped[Psp] = relationship(back_populates="regions")
 
 
 class PspHealthCheck(IdMixin, Model):

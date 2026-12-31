@@ -2,8 +2,8 @@
 
 import factory
 
-from atlas_voyages.models.enums import PspHealthStatus
-from atlas_voyages.models.psp import Psp, PspCurrency, PspHealthCheck
+from atlas_voyages.models.enums import PspHealthStatus, Region
+from atlas_voyages.models.psp import Psp, PspCurrency, PspHealthCheck, PspRegion
 
 from .base import BaseFactory
 
@@ -30,6 +30,18 @@ class PspCurrencyFactory(BaseFactory):
 
     psp = factory.SubFactory(PspFactory)
     currency = "USD"
+
+
+class PspRegionFactory(BaseFactory):
+    """Builds a :class:`~atlas_voyages.models.psp.PspRegion` for a new PSP, in the US."""
+
+    class Meta:
+        """Factory options."""
+
+        model = PspRegion
+
+    psp = factory.SubFactory(PspFactory)
+    region = Region.US
 
 
 class PspHealthCheckFactory(BaseFactory):

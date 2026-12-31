@@ -1,17 +1,13 @@
 """Database models. Importing this package registers every table on ``Model``."""
 
-from .booking import Booking, BookingItem
-from .customer import Customer
+from .ledger import LedgerEntry
 from .payment import Payment, PaymentAttempt
 from .payment_method import PaymentMethod, PaymentMethodToken
-from .psp import Psp, PspCurrency, PspHealthCheck
+from .psp import Psp, PspCurrency, PspHealthCheck, PspRegion
 from .refund import Refund
-from .supplier import Supplier
 
 __all__ = [
-    "Booking",
-    "BookingItem",
-    "Customer",
+    "LedgerEntry",
     "Payment",
     "PaymentAttempt",
     "PaymentMethod",
@@ -19,6 +15,6 @@ __all__ = [
     "Psp",
     "PspCurrency",
     "PspHealthCheck",
+    "PspRegion",
     "Refund",
-    "Supplier",
 ]

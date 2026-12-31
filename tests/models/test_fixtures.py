@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from atlas_voyages.constants.adyenta import ADYENTA_BIND_KEY
 from atlas_voyages.constants.stripely import STRIPELY_BIND_KEY
-from atlas_voyages.models import Booking
+from atlas_voyages.models import Payment
 from atlas_voyages.models import adyenta as _adyenta  # noqa: F401  (registers the tables)
 from atlas_voyages.models import stripely as _stripely  # noqa: F401  (registers the tables)
 from atlas_voyages.models.core import (
@@ -92,32 +92,39 @@ class GraphTests(FixtureTestCase):
     """The factories build connected graphs."""
 
     def test_refund_builds_the_whole_chain(self) -> None:
-        """A refund brings its attempt, payment, booking, customer, PSP and more."""
+        """A refund brings its attempt, payment, card and PSP."""
         refund = fixtures.RefundFactory()
         attempt = refund.attempt
 
-        self.assertIsNotNone(attempt.payment.booking.customer)
-        self.assertIsNotNone(attempt.payment.customer)
+        self.assertIsNotNone(attempt.payment.payment_method)
         self.assertIsNotNone(attempt.psp)
         self.assertIsNone(attempt.payment.requested_psp)
 
+    def test_ledger_entry_builds_a_matching_charge(self) -> None:
+        """The ledger fixture copies the PSP code and links the payment of its attempt."""
+        entry = fixtures.LedgerEntryFactory()
+
+        self.assertEqual(entry.psp_code, entry.attempt.psp.code)
+        self.assertIs(entry.payment, entry.attempt.payment)
+        self.assertEqual((entry.entry_type, entry.amount_minor), ("charge", 1050))
+
     def test_overrides_and_batches_share_a_parent(self) -> None:
         """Passing a parent reuses it."""
-        booking = fixtures.BookingFactory()
-        items = fixtures.BookingItemFactory.create_batch(2, booking=booking)
+        payment = fixtures.PaymentFactory()
+        attempts = fixtures.PaymentAttemptFactory.create_batch(2, payment=payment)
 
-        self.assertEqual({item.booking_id for item in items}, {booking.id})
-        self.assertEqual(len(booking.items), 2)
+        self.assertEqual({a.payment_id for a in attempts}, {payment.id})
+        self.assertEqual(len(payment.attempts), 2)
 
     def test_soft_delete_works_on_factory_objects(self) -> None:
         """Soft-delete models made by factories can be soft-deleted and hidden."""
-        booking = fixtures.BookingItemFactory().booking
-        self.assertIsInstance(booking, SoftDeleteMixin)
-        soft_delete(booking)
+        payment = fixtures.PaymentAttemptFactory().payment
+        self.assertIsInstance(payment, SoftDeleteMixin)
+        soft_delete(payment)
         db_session.commit()
         db_session.expunge_all()
 
-        self.assertEqual(db_session.scalars(sa.select(Booking)).all(), [])
+        self.assertEqual(db_session.scalars(sa.select(Payment)).all(), [])
 
     def test_adyenta_refund_belongs_to_its_charge(self) -> None:
         """A refund transaction points at its charge, and the charge lists it."""

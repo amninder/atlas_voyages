@@ -17,5 +17,6 @@ class RefundFactory(BaseFactory):
         model = Refund
 
     attempt = factory.SubFactory(PaymentAttemptFactory)
+    idempotency_key = factory.Sequence(lambda n: f"refund-key-{n}")
     currency = "USD"
     amount_minor = 500

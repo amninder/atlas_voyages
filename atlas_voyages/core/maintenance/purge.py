@@ -32,7 +32,7 @@ def purge_soft_deleted(
     Children are deleted before their parents, so the counts show what was removed
     from each table. Rows a parent owns through ``ON DELETE CASCADE`` that were not
     marked are removed with it, and rows linked with ``ON DELETE SET NULL`` (a
-    payment of a deleted booking) are kept and lose the link.
+    ledger entry of a purged payment) are kept and lose the link.
 
     Args:
         retention: How long a row must have been marked before it is removed. The

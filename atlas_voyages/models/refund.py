@@ -12,6 +12,7 @@ from .enums import RefundStatus
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
 if t.TYPE_CHECKING:
+    from .ledger import LedgerEntry
     from .payment import PaymentAttempt
 
 
@@ -19,11 +20,16 @@ class Refund(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A full or partial refund against the attempt that charged the card.
 
     ``amount_minor`` is always explicit, because Adyenta cannot infer a full refund.
+    ``idempotency_key`` is the caller's key. It is unique over all rows, deleted ones
+    included, so a retried request finds the refund it already made.
     """
+
+    __table_args__ = (sa.UniqueConstraint("idempotency_key"),)
 
     payment_attempt_id: Mapped[int] = mapped_column(
         BIG_ID, sa.ForeignKey("payment_attempt.id", ondelete="CASCADE"), index=True
     )
+    idempotency_key: Mapped[str] = mapped_column(sa.String(64))
     status: Mapped[RefundStatus] = mapped_column(
         enum_type(RefundStatus), server_default=RefundStatus.PENDING.value
     )
@@ -33,3 +39,6 @@ class Refund(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     reason: Mapped[str | None] = mapped_column(sa.String(255))
 
     attempt: Mapped[PaymentAttempt] = relationship(back_populates="refunds")
+    ledger_entries: Mapped[list[LedgerEntry]] = relationship(
+        back_populates="refund", passive_deletes=True
+    )

@@ -1,15 +1,14 @@
 """factory_boy fixtures, one module per ``atlas_voyages.models`` module.
 
-Import them from here: ``from tests.fixtures import BookingFactory``. They save through
+Import them from here: ``from tests.fixtures import PaymentFactory``. They save through
 ``db_session``, so set up a database first (see ``tests/models/support.py``).
 """
 
 from .adyenta import AdyentaTokenFactory, AdyentaTransactionFactory
-from .booking import BookingFactory, BookingItemFactory
-from .customer import CustomerFactory
+from .ledger import LedgerEntryFactory
 from .payment import PaymentAttemptFactory, PaymentFactory
 from .payment_method import PaymentMethodFactory, PaymentMethodTokenFactory
-from .psp import PspCurrencyFactory, PspFactory, PspHealthCheckFactory
+from .psp import PspCurrencyFactory, PspFactory, PspHealthCheckFactory, PspRegionFactory
 from .refund import RefundFactory
 from .stripely import (
     StripelyChargeFactory,
@@ -17,14 +16,11 @@ from .stripely import (
     StripelyRefundFactory,
     StripelyTokenFactory,
 )
-from .supplier import SupplierFactory
 
 __all__ = [
     "AdyentaTokenFactory",
     "AdyentaTransactionFactory",
-    "BookingFactory",
-    "BookingItemFactory",
-    "CustomerFactory",
+    "LedgerEntryFactory",
     "PaymentAttemptFactory",
     "PaymentFactory",
     "PaymentMethodFactory",
@@ -32,10 +28,10 @@ __all__ = [
     "PspCurrencyFactory",
     "PspFactory",
     "PspHealthCheckFactory",
+    "PspRegionFactory",
     "RefundFactory",
     "StripelyChargeFactory",
     "StripelyIdempotencyKeyFactory",
     "StripelyRefundFactory",
     "StripelyTokenFactory",
-    "SupplierFactory",
 ]
