@@ -1,29 +1,22 @@
 """Constants for the Stripely sandbox processor (see ``stripely.openapi.yaml``)."""
 
-from enum import StrEnum
+from .sandbox import DEFAULT_BEHAVIOR, DEFAULT_HANG_SECONDS, TEST_CARDS, CardBehavior
 
-
-class CardBehavior(StrEnum):
-    """What a charge does, decided from the card number when the token is created."""
-
-    SUCCEED = "succeed"
-    INSUFFICIENT_FUNDS = "insufficient_funds"
-    STOLEN_CARD = "stolen_card"
-    API_ERROR = "api_error"
-    HANG = "hang"
-
-
-TEST_CARDS: dict[str, CardBehavior] = {
-    "4242424242424242": CardBehavior.SUCCEED,
-    "4000000000009995": CardBehavior.INSUFFICIENT_FUNDS,
-    "4000000000009979": CardBehavior.STOLEN_CARD,
-    "4000000000000119": CardBehavior.API_ERROR,
-    "4000000000005900": CardBehavior.HANG,
-}
-"""Sandbox test cards. Any other well-formed card number behaves like the first one."""
-
-DEFAULT_BEHAVIOR = CardBehavior.SUCCEED
-"""Behaviour of a well-formed card number that is not a listed test card."""
+__all__ = [
+    "API_KEY_PREFIX",
+    "CHARGE_PREFIX",
+    "DEFAULT_BEHAVIOR",
+    "DEFAULT_HANG_SECONDS",
+    "IDEMPOTENCY_TTL_SECONDS",
+    "ID_RANDOM_LENGTH",
+    "REFUND_PREFIX",
+    "STATUS_SUCCEEDED",
+    "STRIPELY_BIND_KEY",
+    "SUPPORTED_CURRENCIES",
+    "TEST_CARDS",
+    "TOKEN_PREFIX",
+    "CardBehavior",
+]
 
 SUPPORTED_CURRENCIES = frozenset({"usd", "gbp"})
 """Lowercase ISO 4217 currencies Stripely accepts."""
@@ -48,9 +41,6 @@ API_KEY_PREFIX = "sk_test_atlas_"
 
 IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60
 """How long a replayed ``Idempotency-Key`` returns the original response."""
-
-DEFAULT_HANG_SECONDS = 30.0
-"""How long the ``4000 0000 0000 5900`` card stays silent before it fails."""
 
 STATUS_SUCCEEDED = "succeeded"
 """Status of a successful charge or refund."""

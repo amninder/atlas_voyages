@@ -4,6 +4,7 @@ Import them from here: ``from tests.fixtures import BookingFactory``. They save 
 ``db_session``, so set up a database first (see ``tests/models/support.py``).
 """
 
+from .adyenta import AdyentaTokenFactory, AdyentaTransactionFactory
 from .booking import BookingFactory, BookingItemFactory
 from .customer import CustomerFactory
 from .payment import PaymentAttemptFactory, PaymentFactory
@@ -19,6 +20,8 @@ from .stripely import (
 from .supplier import SupplierFactory
 
 __all__ = [
+    "AdyentaTokenFactory",
+    "AdyentaTransactionFactory",
     "BookingFactory",
     "BookingItemFactory",
     "CustomerFactory",

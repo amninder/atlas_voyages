@@ -1,0 +1,63 @@
+// Adyenta sandbox data model (separate 'adyenta' database). Source of truth for the database design.
+// Regenerate or edit together with atlas_voyages/models/. Delete rules are shown on
+// every reference: cascade = owned child rows go with the parent,
+// set null = the row is kept and loses the link, restrict = block the delete.
+// Money is stored as integer minor units (1050 = 10.50) plus an ISO 4217 currency.
+// Soft delete: tables with deleted_at are never deleted by the app. The app sets
+// deleted_at, reads hide those rows, and the nightly purge job removes them for good.
+// Unique values that must be reusable after a soft delete use partial unique indexes
+// (note: deleted_at IS NULL).
+
+Project adyenta_sandbox {
+  database_type: 'PostgreSQL'
+  Note: 'Data of the simulated Adyenta processor. Not part of the gateway database.'
+}
+
+Enum card_behavior {
+  succeed
+  insufficient_funds
+  stolen_card
+  api_error
+  hang
+}
+
+Table adyenta_token {
+  id varchar(64) [pk]
+  brand varchar(32) [not null]
+  last4 varchar(4) [not null]
+  exp_month smallint [not null]
+  exp_year smallint [not null]
+  fingerprint varchar(64) [not null]
+  behavior card_behavior [not null]
+  pan_ciphertext bytea [not null]
+  pan_nonce bytea [not null]
+  created bigint [not null]
+
+  indexes {
+    (fingerprint)
+  }
+
+  Note: 'A tokenized card (ADYC-...). The card number is stored encrypted, the CVC never is. behavior is decided from the card number when the token is created, so a charge never has to decrypt the number.'
+}
+
+Table adyenta_transaction {
+  psp_reference varchar(32) [pk]
+  kind varchar(16) [not null]
+  result_code varchar(16) [not null]
+  merchant_account varchar(64) [not null]
+  merchant_reference varchar(128) [null]
+  amount_minor bigint [not null]
+  currency varchar(3) [not null]
+  card_token varchar(64) [null, ref: > adyenta_token.id, delete: restrict]
+  original_psp_reference varchar(32) [null, ref: > adyenta_transaction.psp_reference, delete: cascade]
+  refusal_code varchar(8) [null]
+  refusal_reason varchar(64) [null]
+  created bigint [not null]
+
+  indexes {
+    (card_token)
+    (original_psp_reference)
+  }
+
+  Note: 'A charge (authorised or refused) or a refund, found by its pspReference. A token that was charged cannot be deleted (RESTRICT). A refund belongs to its charge and goes with it (CASCADE). Amounts are minor units (cents).'
+}

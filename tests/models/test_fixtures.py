@@ -5,8 +5,10 @@ import unittest
 import sqlalchemy as sa
 from sqlalchemy.pool import StaticPool
 
+from atlas_voyages.constants.adyenta import ADYENTA_BIND_KEY
 from atlas_voyages.constants.stripely import STRIPELY_BIND_KEY
 from atlas_voyages.models import Booking
+from atlas_voyages.models import adyenta as _adyenta  # noqa: F401  (registers the tables)
 from atlas_voyages.models import stripely as _stripely  # noqa: F401  (registers the tables)
 from atlas_voyages.models.core import (
     Model,
@@ -31,12 +33,13 @@ class FixtureTestCase(unittest.TestCase):
     def setUp(self) -> None:
         """Create one in-memory database per bind key and their tables."""
         configure_engines(
-            {None: "sqlite://", STRIPELY_BIND_KEY: "sqlite://"},
+            {None: "sqlite://", STRIPELY_BIND_KEY: "sqlite://", ADYENTA_BIND_KEY: "sqlite://"},
             poolclass=StaticPool,
             connect_args={"check_same_thread": False},
         )
         Model.metadata.create_all(engines[None], tables=TABLES)
         get_metadata(STRIPELY_BIND_KEY).create_all(engines[STRIPELY_BIND_KEY])
+        get_metadata(ADYENTA_BIND_KEY).create_all(engines[ADYENTA_BIND_KEY])
         self.addCleanup(self._cleanup)
 
     def _cleanup(self) -> None:
@@ -115,6 +118,18 @@ class GraphTests(FixtureTestCase):
         db_session.expunge_all()
 
         self.assertEqual(db_session.scalars(sa.select(Booking)).all(), [])
+
+    def test_adyenta_refund_belongs_to_its_charge(self) -> None:
+        """A refund transaction points at its charge, and the charge lists it."""
+        charge = fixtures.AdyentaTransactionFactory()
+        refund = fixtures.AdyentaTransactionFactory(
+            kind="refund", result_code="REFUNDED", original_psp_reference=charge.psp_reference,
+            token=None, amount_minor=500,
+        )
+        db_session.refresh(charge)
+
+        self.assertEqual(charge.refunds, [refund])
+        self.assertIsNone(refund.card_token)
 
     def test_stripely_chain(self) -> None:
         """A sandbox refund builds a charge and a token, with matching ids."""
