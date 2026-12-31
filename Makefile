@@ -1,0 +1,28 @@
+# Top-level source package and dev requirements file.
+# Override on the command line if needed, e.g. `make coverage PACKAGE=foo`.
+PACKAGE      ?= atlas_voyages
+REQUIREMENTS ?= requires/dev.txt
+
+.PHONY: help init clean clean-pyc clean-test lint test coverage
+.DEFAULT_GOAL := help
+
+help: ## show this help
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+init: ## install dev requirements into the active virtualenv
+
+test: ## run the pytest suite
+	pytest
+
+coverage: ## run the pytest suite and write the coverage files (.coverage, coverage.xml)
+	pytest --cov=$(PACKAGE) --cov-report=term-missing --cov-report=xml
+
+clean: clean-pyc ## run all clean targets (currently: clean-pyc)
+
+clean-pyc: ## remove Python file artifacts
+	find . -name '*.pyc' -not -path './.git/*' -exec rm -f {} +
+	find . -name '__pycache__' -not -path './.git/*' -exec rm -fr {} +
+
+clean-test: ## remove test and coverage artifacts
+	rm -fr .pytest_cache .ruff_cache htmlcov/
+	rm -f .coverage coverage.xml
