@@ -7,35 +7,6 @@ movement, and reports what was taken net of refunds, per currency and per PSP.
 There are no real PSP accounts, so the project also holds two sandbox PSPs: **Stripely** (JSON
 over REST) and **Adyenta** (SOAP).
 
-## Quick start
-
-```console
-$ python -m venv .venv && . .venv/bin/activate
-$ make init          # install the development requirements
-$ make test          # run the tests
-$ make lint          # ruff
-$ make docs          # build the docs in docs/_build/html
-$ make help          # every target
-```
-
-Try it in IPython without starting any server:
-
-```python
-from atlas_voyages.playground import start
-
-pg = start()
-ctx, clients, method_id = pg.ctx, pg.clients, pg.method_id
-```
-
-Run the three servers (mocks first) and call the API with HTTPie:
-
-```console
-$ make stripely-mock
-$ make adyenta-mock
-$ GATEWAY_API_KEY=dev-key STRIPELY_API_KEY=sk_test_atlas_demo \
-  ADYENTA_USERNAME=AtlasVoyages_TEST ADYENTA_PASSWORD=sandbox-secret make gateway
-```
-
 ## Running in Docker
 
 Docker runs the gateway, both sandbox PSPs, PostgreSQL and Swagger UI. You need Docker with the
@@ -79,7 +50,8 @@ Compose plugin.
    {"status":"ok"}
    ```
 
-   In Swagger UI, click **Authorize**, enter the gateway key from your `.env`, then try the
+   **Swagger UI is at <http://localhost:8080>** (or the `OPENAPI_PORT` you set in `.env`). Its
+   endpoints are in three sections, one per provider: Gateway, Stripely and Adyenta. Click **Authorize**, enter the gateway key from your `.env`, then use *Try it out* on the
    endpoints.
 
 5. **Look at it and stop it.**
@@ -99,6 +71,35 @@ Things to know:
   the card again.
 - The sandboxes have no real security. Don't expose these ports beyond your machine.
 - After changing an endpoint, run `make openapi` to regenerate `compose/openapi/openapi.yaml`.
+
+## Quick start
+
+```console
+$ python -m venv .venv && . .venv/bin/activate
+$ make init          # install the development requirements
+$ make test          # run the tests
+$ make lint          # ruff
+$ make docs          # build the docs in docs/_build/html
+$ make help          # every target
+```
+
+Try it in IPython without starting any server:
+
+```python
+from atlas_voyages.playground import start
+
+pg = start()
+ctx, clients, method_id = pg.ctx, pg.clients, pg.method_id
+```
+
+Run the three servers (mocks first) and call the API with HTTPie:
+
+```console
+$ make stripely-mock
+$ make adyenta-mock
+$ GATEWAY_API_KEY=dev-key STRIPELY_API_KEY=sk_test_atlas_demo \
+  ADYENTA_USERNAME=AtlasVoyages_TEST ADYENTA_PASSWORD=sandbox-secret make gateway
+```
 
 ## Documentation
 
