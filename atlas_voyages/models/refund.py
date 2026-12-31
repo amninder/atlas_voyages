@@ -7,7 +7,7 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin
 from .enums import RefundStatus
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
@@ -15,7 +15,7 @@ if t.TYPE_CHECKING:
     from .payment import PaymentAttempt
 
 
-class Refund(IdMixin, TimestampMixin, Model):
+class Refund(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A full or partial refund against the attempt that charged the card.
 
     ``amount_minor`` is always explicit, because Adyenta cannot infer a full refund.

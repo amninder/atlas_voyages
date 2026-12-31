@@ -8,7 +8,7 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin
 from .enums import AttemptOutcome, PaymentStatus
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
@@ -20,12 +20,14 @@ if t.TYPE_CHECKING:
     from .refund import Refund
 
 
-class Payment(IdMixin, TimestampMixin, Model):
+class Payment(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A request to collect money.
 
     It is kept for the books when its booking, customer or requested PSP is deleted:
     those references are set to NULL.
     """
+
+    __soft_delete_cascade__ = ("attempts",)
 
     booking_id: Mapped[int | None] = mapped_column(
         BIG_ID, sa.ForeignKey("booking.id", ondelete="SET NULL"), index=True
@@ -53,7 +55,7 @@ class Payment(IdMixin, TimestampMixin, Model):
     )
 
 
-class PaymentAttempt(IdMixin, Model):
+class PaymentAttempt(IdMixin, SoftDeleteMixin, Model):
     """One charge sent to one PSP, including fallback attempts.
 
     ``outcome`` is NULL while the call is in flight. ``psp_transaction_id`` is the
@@ -61,6 +63,8 @@ class PaymentAttempt(IdMixin, Model):
     before the call so a retry reuses it.
     """
 
+    __soft_delete_cascade__ = ("refunds",)
+    # Unique over all rows, deleted ones included, so a key is never reused.
     __table_args__ = (
         sa.UniqueConstraint("payment_id", "sequence"),
         sa.UniqueConstraint("psp_id", "idempotency_key"),

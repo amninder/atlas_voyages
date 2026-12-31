@@ -3,6 +3,10 @@
 // every reference: cascade = owned child rows go with the parent,
 // set null = the row is kept and loses the link, restrict = block the delete.
 // Money is stored as integer minor units (1050 = 10.50) plus an ISO 4217 currency.
+// Soft delete: tables with deleted_at are never deleted by the app. The app sets
+// deleted_at, reads hide those rows, and the nightly purge job removes them for good.
+// Unique values that must be reusable after a soft delete use partial unique indexes
+// (note: deleted_at IS NULL).
 
 Project atlas_voyages {
   database_type: 'PostgreSQL'
@@ -61,9 +65,11 @@ Table booking {
   total_amount_minor bigint [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
     (customer_id)
+    (deleted_at)
   }
 
   Note: 'A customer’s order. It outlives the customer: customer_id is set to NULL.'
@@ -81,10 +87,12 @@ Table booking_item {
   amount_minor bigint [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (booking_id)
     (supplier_id)
+    (deleted_at)
+    (booking_id)
   }
 
   Note: 'One purchased product. supplier_id is set to NULL if the supplier is removed.'
@@ -92,12 +100,18 @@ Table booking_item {
 
 Table customer {
   id bigint [pk]
-  email varchar(254) [not null, unique]
+  email varchar(254) [not null]
   full_name varchar(120) [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
-  Note: 'A person who books and pays. Deleting one removes their saved cards only.'
+  indexes {
+    (email) [unique, note: 'deleted_at IS NULL']
+    (deleted_at)
+  }
+
+  Note: 'A person who books and pays. Deleting one also deletes their saved cards, but keeps bookings and payments.'
 }
 
 Table payment {
@@ -110,11 +124,13 @@ Table payment {
   amount_minor bigint [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (booking_id)
     (requested_psp_id)
+    (booking_id)
     (customer_id)
+    (deleted_at)
   }
 
   Note: 'A request to collect money. It is kept for the books when its booking, customer or requested PSP is deleted: those references are set to NULL.'
@@ -135,11 +151,13 @@ Table payment_attempt {
   error_message text [null]
   started_at timestamptz [not null, default: `now()`]
   completed_at timestamptz [null]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (payment_id, sequence) [unique]
     (psp_id, idempotency_key) [unique]
+    (payment_id, sequence) [unique]
     (payment_method_token_id)
+    (deleted_at)
   }
 
   Note: 'One charge sent to one PSP, including fallback attempts. outcome is NULL while the call is in flight. psp_transaction_id is the Stripely charge id or the Adyenta pspReference. The idempotency key is stored before the call so a retry reuses it.'
@@ -154,9 +172,11 @@ Table payment_method {
   exp_year smallint [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
     (customer_id)
+    (deleted_at)
   }
 
   Note: 'A customer’s card. Holds display data only, never the card number or CVC.'
@@ -169,10 +189,12 @@ Table payment_method_token {
   token varchar(255) [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (psp_id, token) [unique]
-    (payment_method_id, psp_id) [unique]
+    (payment_method_id, psp_id) [unique, note: 'deleted_at IS NULL']
+    (deleted_at)
+    (psp_id, token) [unique, note: 'deleted_at IS NULL']
   }
 
   Note: 'The alias one PSP issued for a card. A token only works at the PSP that issued it, so a card has at most one per PSP.'
@@ -180,12 +202,18 @@ Table payment_method_token {
 
 Table psp {
   id bigint [pk]
-  code varchar(32) [not null, unique]
+  code varchar(32) [not null]
   name varchar(120) [not null]
   is_enabled boolean [not null, default: true]
   priority int [not null, default: 100]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
+
+  indexes {
+    (deleted_at)
+    (code) [unique, note: 'deleted_at IS NULL']
+  }
 
   Note: 'A payment provider such as stripely or adyenta. A lower priority is tried first when the caller does not name a PSP.'
 }
@@ -226,8 +254,10 @@ Table refund {
   reason varchar(255) [null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
+    (deleted_at)
     (payment_attempt_id)
   }
 
@@ -236,15 +266,18 @@ Table refund {
 
 Table supplier {
   id bigint [pk]
-  code varchar(32) [not null, unique]
+  code varchar(32) [not null]
   name varchar(120) [not null]
   product_type product_type [not null]
   is_enabled boolean [not null, default: true]
   priority int [not null, default: 100]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
+    (deleted_at)
+    (code) [unique, note: 'deleted_at IS NULL']
     (product_type)
   }
 

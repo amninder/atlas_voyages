@@ -3,6 +3,10 @@
 // every reference: cascade = owned child rows go with the parent,
 // set null = the row is kept and loses the link, restrict = block the delete.
 // Money is stored as integer minor units (1050 = 10.50) plus an ISO 4217 currency.
+// Soft delete: tables with deleted_at are never deleted by the app. The app sets
+// deleted_at, reads hide those rows, and the nightly purge job removes them for good.
+// Unique values that must be reusable after a soft delete use partial unique indexes
+// (note: deleted_at IS NULL).
 
 Project stripely_sandbox {
   database_type: 'PostgreSQL'

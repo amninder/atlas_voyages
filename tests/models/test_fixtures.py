@@ -1,0 +1,124 @@
+"""Tests that every factory in ``tests/fixtures`` builds a valid, saved object."""
+
+import unittest
+
+import sqlalchemy as sa
+from sqlalchemy.pool import StaticPool
+
+from atlas_voyages.constants.stripely import STRIPELY_BIND_KEY
+from atlas_voyages.models import Booking
+from atlas_voyages.models import stripely as _stripely  # noqa: F401  (registers the tables)
+from atlas_voyages.models.core import (
+    Model,
+    SoftDeleteMixin,
+    configure_engines,
+    db_session,
+    engines,
+    get_metadata,
+    soft_delete,
+)
+from tests import fixtures
+from tests.fixtures.base import BaseFactory
+
+from .support import TABLES
+
+FACTORIES = [getattr(fixtures, name) for name in fixtures.__all__]
+
+
+class FixtureTestCase(unittest.TestCase):
+    """Starts an in-memory database with the gateway and sandbox tables."""
+
+    def setUp(self) -> None:
+        """Create one in-memory database per bind key and their tables."""
+        configure_engines(
+            {None: "sqlite://", STRIPELY_BIND_KEY: "sqlite://"},
+            poolclass=StaticPool,
+            connect_args={"check_same_thread": False},
+        )
+        Model.metadata.create_all(engines[None], tables=TABLES)
+        get_metadata(STRIPELY_BIND_KEY).create_all(engines[STRIPELY_BIND_KEY])
+        self.addCleanup(self._cleanup)
+
+    def _cleanup(self) -> None:
+        db_session.remove()
+        configure_engines({})
+
+
+class FactoryTests(FixtureTestCase):
+    """Every factory works on its own."""
+
+    def test_every_model_class_has_a_factory(self) -> None:
+        """No model of ``atlas_voyages.models`` (except ``core``) is missing a factory."""
+        built = {factory._meta.model for factory in FACTORIES}
+        mapped = {
+            mapper.class_
+            for mapper in Model.registry.mappers
+            if mapper.class_.__module__.startswith("atlas_voyages.models.")
+            and ".core" not in mapper.class_.__module__
+        }
+
+        self.assertEqual(mapped - built, set())
+
+    def test_each_factory_creates_a_saved_object(self) -> None:
+        """Each one makes a row, so its primary key is set after the flush."""
+        for factory_class in FACTORIES:
+            with self.subTest(factory=factory_class.__name__):
+                obj = factory_class()
+                state = sa.inspect(obj)
+
+                self.assertTrue(state.persistent)
+                self.assertIsNotNone(state.identity)
+
+    def test_factories_are_unique_and_repeatable(self) -> None:
+        """Calling a factory many times does not break a unique constraint."""
+        for factory_class in FACTORIES:
+            with self.subTest(factory=factory_class.__name__):
+                factory_class.create_batch(3)
+
+        db_session.commit()
+
+    def test_factories_use_the_shared_session(self) -> None:
+        """All of them inherit the base factory that saves through ``db_session``."""
+        for factory_class in FACTORIES:
+            with self.subTest(factory=factory_class.__name__):
+                self.assertTrue(issubclass(factory_class, BaseFactory))
+                self.assertIs(factory_class._meta.sqlalchemy_session, db_session)
+
+
+class GraphTests(FixtureTestCase):
+    """The factories build connected graphs."""
+
+    def test_refund_builds_the_whole_chain(self) -> None:
+        """A refund brings its attempt, payment, booking, customer, PSP and more."""
+        refund = fixtures.RefundFactory()
+        attempt = refund.attempt
+
+        self.assertIsNotNone(attempt.payment.booking.customer)
+        self.assertIsNotNone(attempt.payment.customer)
+        self.assertIsNotNone(attempt.psp)
+        self.assertIsNone(attempt.payment.requested_psp)
+
+    def test_overrides_and_batches_share_a_parent(self) -> None:
+        """Passing a parent reuses it."""
+        booking = fixtures.BookingFactory()
+        items = fixtures.BookingItemFactory.create_batch(2, booking=booking)
+
+        self.assertEqual({item.booking_id for item in items}, {booking.id})
+        self.assertEqual(len(booking.items), 2)
+
+    def test_soft_delete_works_on_factory_objects(self) -> None:
+        """Soft-delete models made by factories can be soft-deleted and hidden."""
+        booking = fixtures.BookingItemFactory().booking
+        self.assertIsInstance(booking, SoftDeleteMixin)
+        soft_delete(booking)
+        db_session.commit()
+        db_session.expunge_all()
+
+        self.assertEqual(db_session.scalars(sa.select(Booking)).all(), [])
+
+    def test_stripely_chain(self) -> None:
+        """A sandbox refund builds a charge and a token, with matching ids."""
+        refund = fixtures.StripelyRefundFactory()
+
+        self.assertEqual(refund.charge_id, refund.charge.id)
+        self.assertEqual(refund.charge.source, refund.charge.token.id)

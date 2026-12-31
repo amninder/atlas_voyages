@@ -300,6 +300,50 @@ class ConfigureEnginesTests(unittest.TestCase):
     def tearDown(self) -> None:
         configure_engines({})
 
+    def test_default_is_one_in_memory_sqlite_engine(self) -> None:
+        """With no argument there is a single default engine on in-memory SQLite."""
+        configure_engines()
+
+        self.assertEqual(list(engines), [None])
+        self.assertEqual(str(engines[None].url), "sqlite://")
+
+    def test_default_database_is_shared_between_threads(self) -> None:
+        """A table made in one thread is visible in another thread."""
+        configure_engines()
+        with engines[None].begin() as connection:
+            connection.exec_driver_sql("CREATE TABLE shared (id INTEGER)")
+        seen: list[int] = []
+
+        def work() -> None:
+            with engines[None].connect() as connection:
+                seen.append(connection.exec_driver_sql("SELECT count(*) FROM shared").scalar())
+
+        thread = threading.Thread(target=work)
+        thread.start()
+        thread.join()
+
+        self.assertEqual(seen, [0])
+
+    def test_default_options_can_be_overridden(self) -> None:
+        """Options passed by the caller win over the in-memory defaults."""
+        configure_engines(poolclass=sa.pool.NullPool)
+
+        self.assertIsInstance(engines[None].pool, sa.pool.NullPool)
+
+    def test_empty_mapping_clears_the_engines(self) -> None:
+        """``{}`` is not the same as ``None``: it creates nothing."""
+        configure_engines()
+        configure_engines({})
+
+        self.assertEqual(engines, {})
+
+    def test_explicit_urls_are_used_as_given(self) -> None:
+        """Explicit URLs do not get the in-memory defaults."""
+        configure_engines({None: "sqlite://", "audit": "sqlite://"})
+
+        self.assertEqual(set(engines), {None, "audit"})
+        self.assertNotIsInstance(engines[None].pool, StaticPool)
+
     def test_second_call_replaces_and_disposes(self) -> None:
         configure_engines({None: "sqlite://"})
         old = engines[None]

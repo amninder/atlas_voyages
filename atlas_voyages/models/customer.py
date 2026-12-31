@@ -7,7 +7,7 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin, active_unique_index
 from .mixins import IdMixin, TimestampMixin
 
 if t.TYPE_CHECKING:
@@ -16,10 +16,13 @@ if t.TYPE_CHECKING:
     from .payment_method import PaymentMethod
 
 
-class Customer(IdMixin, TimestampMixin, Model):
-    """A person who books and pays. Deleting one removes their saved cards only."""
+class Customer(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
+    """A person who books and pays. Deleting one also deletes their saved cards, but keeps bookings and payments."""
 
-    email: Mapped[str] = mapped_column(sa.String(254), unique=True)
+    __soft_delete_cascade__ = ("payment_methods",)
+    __table_args__ = (active_unique_index("uq_customer_email_active", "email"),)
+
+    email: Mapped[str] = mapped_column(sa.String(254))
     full_name: Mapped[str] = mapped_column(sa.String(120))
 
     payment_methods: Mapped[list[PaymentMethod]] = relationship(

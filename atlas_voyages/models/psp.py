@@ -8,7 +8,7 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin, active_unique_index
 from .enums import PspHealthStatus
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
@@ -17,13 +17,16 @@ if t.TYPE_CHECKING:
     from .payment_method import PaymentMethodToken
 
 
-class Psp(IdMixin, TimestampMixin, Model):
+class Psp(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A payment provider such as ``stripely`` or ``adyenta``.
 
     A lower ``priority`` is tried first when the caller does not name a PSP.
     """
 
-    code: Mapped[str] = mapped_column(sa.String(32), unique=True)
+    __soft_delete_cascade__ = ("tokens",)
+    __table_args__ = (active_unique_index("uq_psp_code_active", "code"),)
+
+    code: Mapped[str] = mapped_column(sa.String(32))
     name: Mapped[str] = mapped_column(sa.String(120))
     is_enabled: Mapped[bool] = mapped_column(sa.Boolean, server_default=sa.true())
     priority: Mapped[int] = mapped_column(sa.Integer, server_default="100")

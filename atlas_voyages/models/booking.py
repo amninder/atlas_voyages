@@ -7,7 +7,7 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin
 from .enums import BookingStatus, ProductType
 from .mixins import BIG_ID, IdMixin, TimestampMixin, enum_type
 
@@ -17,9 +17,12 @@ if t.TYPE_CHECKING:
     from .supplier import Supplier
 
 
-class Booking(IdMixin, TimestampMixin, Model):
+class Booking(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A customer's order. It outlives the customer: ``customer_id`` is set to NULL."""
 
+    __soft_delete_cascade__ = ("items",)
+
+    # Unique over all rows, deleted ones included: a reference is never reused.
     reference: Mapped[str] = mapped_column(sa.String(64), unique=True)
     customer_id: Mapped[int | None] = mapped_column(
         BIG_ID, sa.ForeignKey("customer.id", ondelete="SET NULL"), index=True
@@ -39,7 +42,7 @@ class Booking(IdMixin, TimestampMixin, Model):
     )
 
 
-class BookingItem(IdMixin, TimestampMixin, Model):
+class BookingItem(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """One purchased product. ``supplier_id`` is set to NULL if the supplier is removed."""
 
     booking_id: Mapped[int] = mapped_column(
