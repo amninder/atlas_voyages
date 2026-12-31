@@ -13,10 +13,10 @@ def get_context(request: Request) -> Context:
     """Return the context the app was created with.
 
     Args:
-        request: The current request.
+        request (Request): The current request.
 
     Returns:
-        The :class:`~atlas_voyages.core.stripely.settings.Context` in ``app.state``.
+        Context: The :class:`~atlas_voyages.core.stripely.settings.Context` in ``app.state``.
     """
     return request.app.state.ctx
 

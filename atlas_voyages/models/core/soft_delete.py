@@ -41,10 +41,11 @@ class SoftDeleteMixin:
     """Adds ``deleted_at`` (NULL while the row is alive) to a model.
 
     Attributes:
-        deleted_at: When the application marked the row as deleted, or ``None``.
-        __soft_delete_cascade__: Names of the relationships whose rows are owned by
-            this one. :func:`soft_delete` marks them in the same call, the way
-            ``ON DELETE CASCADE`` removes them when the purge job deletes the parent.
+        deleted_at (datetime.datetime | None): When the application marked the row as deleted, or
+            ``None``.
+        __soft_delete_cascade__ (t.ClassVar[tuple[str, ...]]): Names of the relationships whose rows
+            are owned by this one. :func:`soft_delete` marks them in the same call, the way ``ON
+            DELETE CASCADE`` removes them when the purge job deletes the parent.
     """
 
     deleted_at: Mapped[dt.datetime | None] = mapped_column(
@@ -60,11 +61,18 @@ def active_unique_index(name: str, *columns: str) -> sa.Index:
     code) blocked until the purge job runs. This partial index frees it at once.
 
     Args:
-        name: The index name.
-        *columns: Column names the index is unique over.
+        name (str): The index name.
+        *columns (str): Column names the index is unique over.
 
     Returns:
-        A unique ``Index`` limited to ``deleted_at IS NULL`` on PostgreSQL and SQLite.
+        sqlalchemy.Index: A unique ``Index`` limited to ``deleted_at IS NULL`` on PostgreSQL and
+            SQLite.
+
+    Example:
+        >>> from atlas_voyages.models.core import active_unique_index
+        >>> index = active_unique_index("uq_demo_code_active", "code")
+        >>> index.name, index.unique
+        ('uq_demo_code_active', True)
     """
     where = sa.text("deleted_at IS NULL")
     return sa.Index(name, *columns, unique=True, postgresql_where=where, sqlite_where=where)
@@ -77,8 +85,19 @@ def soft_delete(obj: SoftDeleteMixin, *, now: dt.datetime | None = None) -> None
     the next flush or commit of the session that holds the object.
 
     Args:
-        obj: Any model that uses :class:`SoftDeleteMixin`.
-        now: The deletion time. Defaults to the current UTC time.
+        obj (SoftDeleteMixin): Any model that uses :class:`SoftDeleteMixin`.
+        now (datetime.datetime | None): The deletion time. Defaults to the current UTC time.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.uow import unit_of_work
+        >>> from atlas_voyages.models import Psp
+        >>> from atlas_voyages.models.core import soft_delete
+        >>> with unit_of_work() as session:
+        ...     soft_delete(session.scalar(sa.select(Psp).where(Psp.code == "adyenta")))
+        >>> with unit_of_work() as session:
+        ...     [p.code for p in session.scalars(sa.select(Psp))]
+        ['stripely']
     """
     _mark(obj, now or dt.datetime.now(dt.UTC))
 
@@ -97,7 +116,22 @@ def _mark(obj: SoftDeleteMixin, stamp: dt.datetime) -> None:
 
 @contextlib.contextmanager
 def allow_hard_delete() -> cabc.Iterator[None]:
-    """Allow real ``DELETE`` statements inside the block. Only the purge job uses this."""
+    """Allow real ``DELETE`` statements inside the block. Only the purge job uses this.
+
+    Returns:
+        Iterator[None]: Yields while hard deletes are allowed.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.uow import unit_of_work
+        >>> from atlas_voyages.models import Psp
+        >>> from atlas_voyages.models.core import HardDeleteError, allow_hard_delete
+        >>> with unit_of_work() as session:
+        ...     session.delete(session.scalar(sa.select(Psp)))
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.models.core.soft_delete.HardDeleteError: ...
+    """
     token = _allow_hard_delete.set(True)
 
     try:
@@ -110,7 +144,15 @@ def soft_delete_tables() -> list[sa.Table]:
     """Return the tables of every soft-delete model, parents before children.
 
     Returns:
-        The tables in foreign-key order. Reverse the list to delete children first.
+        list[sqlalchemy.Table]: The tables in foreign-key order. Reverse the list to delete children
+            first.
+
+    Example:
+        >>> from atlas_voyages.models.core import soft_delete_tables
+        >>> "psp" in [table.name for table in soft_delete_tables()]
+        True
+        >>> "ledger_entry" in [table.name for table in soft_delete_tables()]
+        False
     """
     sa_orm.configure_mappers()
     tables = {

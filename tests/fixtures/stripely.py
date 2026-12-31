@@ -1,5 +1,3 @@
-"""Fixtures for :mod:`atlas_voyages.models.stripely` (the sandbox processor's tables)."""
-
 import factory
 
 from atlas_voyages.constants.stripely import CardBehavior
@@ -17,14 +15,7 @@ CREATED = 1786372290
 
 
 class StripelyTokenFactory(BaseFactory):
-    """Builds a Visa 4242 :class:`~atlas_voyages.models.stripely.StripelyToken`.
-
-    The stored card number is placeholder bytes, not a real encrypted number.
-    """
-
     class Meta:
-        """Factory options."""
-
         model = StripelyToken
 
     id = factory.Sequence(lambda n: f"tok_st_{n:016d}")
@@ -40,11 +31,7 @@ class StripelyTokenFactory(BaseFactory):
 
 
 class StripelyChargeFactory(BaseFactory):
-    """Builds a succeeded :class:`~atlas_voyages.models.stripely.StripelyCharge`."""
-
     class Meta:
-        """Factory options."""
-
         model = StripelyCharge
 
     id = factory.Sequence(lambda n: f"ch_{n:016d}")
@@ -58,11 +45,7 @@ class StripelyChargeFactory(BaseFactory):
 
 
 class StripelyRefundFactory(BaseFactory):
-    """Builds a partial :class:`~atlas_voyages.models.stripely.StripelyRefund`."""
-
     class Meta:
-        """Factory options."""
-
         model = StripelyRefund
 
     id = factory.Sequence(lambda n: f"re_{n:016d}")
@@ -74,11 +57,7 @@ class StripelyRefundFactory(BaseFactory):
 
 
 class StripelyIdempotencyKeyFactory(BaseFactory):
-    """Builds a stored 201 answer for a new ``Idempotency-Key``."""
-
     class Meta:
-        """Factory options."""
-
         model = StripelyIdempotencyKey
 
     key = factory.Sequence(lambda n: f"fixture-idem-{n}")

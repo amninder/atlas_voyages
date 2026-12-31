@@ -25,10 +25,11 @@ def alembic_config(connection: sa.Connection | None = None) -> Config:
     """Return the Alembic config, optionally bound to an open connection.
 
     Args:
-        connection: Run migrations on this connection instead of opening one.
+        connection (sqlalchemy.Connection | None): Run migrations on this connection instead of
+            opening one.
 
     Returns:
-        A config that points at the packaged migrations.
+        Config: A config that points at the packaged migrations.
     """
     config = Config()
     config.set_main_option("script_location", str(SCRIPT_LOCATION))
@@ -41,26 +42,79 @@ def alembic_config(connection: sa.Connection | None = None) -> Config:
 
 
 def head_revision() -> str:
-    """Return the id of the latest migration."""
+    """Return the id of the latest migration.
+
+    Returns:
+        str: The latest revision's id.
+
+    Example:
+        >>> from atlas_voyages.core.gateway import migrations
+        >>> migrations.head_revision()
+        '0001'
+    """
     head = ScriptDirectory.from_config(alembic_config()).get_current_head()
     assert head is not None  # there is always an initial migration
     return head
 
 
 def current_revision(engine: sa.Engine) -> str | None:
-    """Return the migration the database is at, or ``None`` if it was never migrated."""
+    """Return the migration the database is at, or ``None`` if it was never migrated.
+
+    Args:
+        engine (sqlalchemy.Engine): The database to look at.
+
+    Returns:
+        str | None: The revision id, or ``None`` if never migrated.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.gateway import migrations
+        >>> engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+        >>> migrations.current_revision(engine) is None
+        True
+        >>> migrations.upgrade(engine)
+        >>> migrations.current_revision(engine)
+        '0001'
+    """
     with engine.connect() as connection:
         return MigrationContext.configure(connection).get_current_revision()
 
 
 def upgrade(engine: sa.Engine, revision: str = "head") -> None:
-    """Migrate the database up to ``revision``."""
+    """Migrate the database up to ``revision``.
+
+    Args:
+        engine (sqlalchemy.Engine): The database to migrate.
+        revision (str): The revision to go up to. ``"head"`` is the latest.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.gateway import migrations
+        >>> engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+        >>> migrations.upgrade(engine)
+        >>> sorted(sa.inspect(engine).get_table_names())[:3]
+        ['alembic_version', 'ledger_entry', 'payment']
+    """
     with engine.begin() as connection:
         command.upgrade(alembic_config(connection), revision)
 
 
 def downgrade(engine: sa.Engine, revision: str) -> None:
-    """Migrate the database down to ``revision`` (``"base"`` removes everything)."""
+    """Migrate the database down to ``revision`` (``"base"`` removes everything).
+
+    Args:
+        engine (sqlalchemy.Engine): The database to migrate.
+        revision (str): The revision to go down to, or ``"base"`` for none.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.gateway import migrations
+        >>> engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+        >>> migrations.upgrade(engine)
+        >>> migrations.downgrade(engine, "base")
+        >>> sa.inspect(engine).get_table_names()
+        ['alembic_version']
+    """
     with engine.begin() as connection:
         command.downgrade(alembic_config(connection), revision)
 
@@ -68,9 +122,22 @@ def downgrade(engine: sa.Engine, revision: str) -> None:
 def require_current(engine: sa.Engine) -> None:
     """Raise unless the database is at the latest migration.
 
+    Args:
+        engine (sqlalchemy.Engine): The database to check.
+
     Raises:
-        SchemaOutOfDate: The database was never migrated, or is behind (or ahead of)
-            this code.
+        SchemaOutOfDate: The database was never migrated, or is behind (or ahead of) this code.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.gateway import migrations
+        >>> engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+        >>> migrations.require_current(engine)
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.gateway.migrations.SchemaOutOfDate: ...
+        >>> migrations.upgrade(engine)
+        >>> migrations.require_current(engine)
     """
     current, head = current_revision(engine), head_revision()
 

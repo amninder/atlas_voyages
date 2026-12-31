@@ -16,11 +16,11 @@ class PspSeed:
     """What we know about a vendor from its contract.
 
     Attributes:
-        code: Matches the integration client's ``code``.
-        name: Display name.
-        priority: Lower is tried first.
-        currencies: ISO codes the vendor accepts, uppercase.
-        regions: Regions we route to this vendor.
+        code (str): Matches the integration client's ``code``.
+        name (str): Display name.
+        priority (int): Lower is tried first.
+        currencies (tuple[str, ...]): ISO codes the vendor accepts, uppercase.
+        regions (tuple[Region, ...]): Regions we route to this vendor.
     """
 
     code: str
@@ -45,11 +45,18 @@ def seed_psps(session: Session, known: tuple[PspSeed, ...] = KNOWN_PSPS) -> list
     are added.
 
     Args:
-        session: The session of the transaction that does the seeding.
-        known: The vendors to ensure.
+        session (Session): The session of the transaction that does the seeding.
+        known (tuple[PspSeed, ...]): The vendors to ensure.
 
     Returns:
-        The codes of the PSPs that were created.
+        list[str]: The codes of the PSPs that were created.
+
+    Example:
+        >>> from atlas_voyages.core.psp.seed import seed_psps
+        >>> from atlas_voyages.core.uow import unit_of_work
+        >>> with unit_of_work() as session:
+        ...     seed_psps(session)
+        []
     """
     created = []
 

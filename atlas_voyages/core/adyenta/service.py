@@ -41,7 +41,15 @@ OPERATIONS: dict[str, cabc.Callable[[Context, Fields], dict[str, str]]] = {
 
 
 def simulate_latency(ctx: Context) -> None:
-    """Sleep for a random time in the configured latency range, if there is one."""
+    """Sleep for a random time in the configured latency range, if there is one.
+
+    Args:
+        ctx (Context): The sandbox context, which holds the delay range and the sleep function.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.service import simulate_latency
+        >>> simulate_latency(adyenta_ctx)
+    """
     low, high = ctx.settings.latency_ms
 
     if high > 0:
@@ -54,18 +62,33 @@ def handle(
     """Run one SOAP operation.
 
     Args:
-        ctx: The settings, clock and sleep.
-        operation: The operation name, such as ``"AuthoriseAndCapture"``.
-        credentials: From the ``Security`` header, or ``None`` if it was missing.
-        fields: The request element as a dict.
+        ctx (Context): The settings, clock and sleep.
+        operation (str): The operation name, such as ``"AuthoriseAndCapture"``.
+        credentials (Credentials | None): From the ``Security`` header, or ``None`` if it was
+            missing.
+        fields (Fields): The request element as a dict.
 
     Returns:
-        The fields of the response element, in WSDL order.
+        dict[str, str]: The fields of the response element, in WSDL order.
 
     Raises:
         AuthenticationFault: Bad or missing credentials.
         ValidationFault: Unknown operation or a bad request.
         InternalFault: The simulated card failed.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.auth import Credentials
+        >>> from atlas_voyages.core.adyenta.service import handle
+        >>> credentials = Credentials("AtlasVoyages_TEST", "sandbox-secret")
+        >>> card = {"number": "4242424242424242", "expiryMonth": "8", "expiryYear": "2029", "cvc": "123"}
+        >>> answer = handle(adyenta_ctx, "CreateCardToken", credentials,
+        ...                 {"merchantAccount": "AtlasVoyages", "card": card})
+        >>> answer["cardToken"].startswith("ADYC-")
+        True
+        >>> handle(adyenta_ctx, "NoSuchOperation", credentials, {})
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.adyenta.errors.ValidationFault: ...
     """
     simulate_latency(ctx)
     authenticate(ctx, credentials)

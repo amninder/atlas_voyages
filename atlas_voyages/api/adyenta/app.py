@@ -21,16 +21,33 @@ def create_app(ctx: Context | None = None) -> FastAPI:
     """Build the application.
 
     Args:
-        ctx: The settings, clock, sleep and random source to use. Defaults to settings
-            read from the environment and the real clock.
+        ctx (Context | None): The settings, clock, sleep and random source to use. Defaults to
+            settings read from the environment and the real clock.
 
     Returns:
-        The FastAPI app. Its database is created on start-up and closed on shutdown.
+        FastAPI: The FastAPI app. Its database is created on start-up and closed on shutdown.
+
+    Example:
+        >>> from fastapi.testclient import TestClient
+        >>> from atlas_voyages.api.adyenta.app import create_app
+        >>> with TestClient(create_app(adyenta_ctx)) as client:
+        ...     status = client.get("/docs").status_code
+        >>> status
+        200
     """
     ctx = ctx or Context(Settings.from_env())
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> cabc.AsyncIterator[None]:
+        """Create the sandbox database on start-up and remove it on shutdown.
+
+        Args:
+            _ (FastAPI): The application. Not used.
+
+        Returns:
+            AsyncIterator[None]: Yields once the application is running. Shutdown starts when it
+                resumes.
+        """
         database.init_database(ctx.settings)
 
         try:

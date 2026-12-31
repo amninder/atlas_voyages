@@ -22,6 +22,18 @@ class Refund(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     ``amount_minor`` is always explicit, because Adyenta cannot infer a full refund.
     ``idempotency_key`` is the caller's key. It is unique over all rows, deleted ones
     included, so a retried request finds the refund it already made.
+
+    Attributes:
+        payment_attempt_id (int): Id of the attempt that caused the entry.
+        idempotency_key (str): The caller's key. A repeat returns the first answer.
+        status (RefundStatus): ``pending``, ``succeeded``, ``failed`` or ``unknown``.
+        currency (str): ISO 4217 currency code.
+        amount_minor (int): Amount in minor units, such as cents.
+        psp_refund_id (str | None): The vendor's id for the refund.
+        reason (str | None): Why the refund was made, if given.
+        error_message (str | None): Free text about what went wrong.
+        attempt (PaymentAttempt): The attempt that was charged and is being refunded.
+        ledger_entries (list[LedgerEntry]): The money movements posted for this row.
     """
 
     __table_args__ = (sa.UniqueConstraint("idempotency_key"),)

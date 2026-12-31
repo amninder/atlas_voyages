@@ -1,5 +1,3 @@
-"""Tests for ``atlas_voyages.core.stripely.tokens``."""
-
 import sqlalchemy as sa
 
 from atlas_voyages.constants.stripely import TEST_CARDS, CardBehavior
@@ -13,16 +11,12 @@ from .support import GOOD_CARD, StripelyTestCase
 
 
 class CreateTokenTests(StripelyTestCase):
-    """Tests for :func:`atlas_voyages.core.stripely.tokens.create_token`."""
-
     def create(self, **overrides):
-        """Create a token with default card values."""
         args = {"number": GOOD_CARD, "exp_month": 8, "exp_year": 2029, "cvc": "123"}
         args.update(overrides)
         return tokens.create_token(self.ctx, **args)
 
     def test_response_shape(self) -> None:
-        """The answer has the contract's fields and no card number."""
         token = self.create(number="4242 4242 4242 4242")
 
         self.assertEqual(set(token), {"id", "object", "brand", "last4", "created"})
@@ -32,7 +26,6 @@ class CreateTokenTests(StripelyTestCase):
         self.assertEqual(token["created"], self.now[0])
 
     def test_brand_detection(self) -> None:
-        """The brand comes from the card prefix, and unknown prefixes are ``unknown``."""
         for number, brand in [
             ("5555555555554444", "mastercard"),
             ("378282246310005", "amex"),
@@ -42,7 +35,6 @@ class CreateTokenTests(StripelyTestCase):
                 self.assertEqual(self.create(number=number)["brand"], brand)
 
     def test_number_is_stored_encrypted_and_bound_to_the_token(self) -> None:
-        """The stored number decrypts only with the key and its own token id."""
         token_id = self.create()["id"]
         row = db_session.get(StripelyToken, token_id)
 
@@ -59,13 +51,11 @@ class CreateTokenTests(StripelyTestCase):
         db_session.remove()
 
     def test_cvc_and_number_are_not_columns(self) -> None:
-        """There is no column for a CVC or a plain card number."""
         names = set(StripelyToken.__table__.c.keys())
 
         self.assertFalse({"cvc", "number", "pan"} & names)
 
     def test_test_cards_set_the_behavior(self) -> None:
-        """Each sandbox test card gets its behaviour and any other card succeeds."""
         cases = {
             "4242424242424242": CardBehavior.SUCCEED,
             "4000000000009995": CardBehavior.INSUFFICIENT_FUNDS,
@@ -82,7 +72,6 @@ class CreateTokenTests(StripelyTestCase):
                 db_session.remove()
 
     def test_malformed_requests_are_refused_without_echoing_the_card(self) -> None:
-        """Bad numbers, codes, months and expired cards raise ``InvalidRequestError``."""
         cases = {
             "letters": {"number": "4242abcd42424242"},
             "too short": {"number": "4" * 12},
@@ -105,7 +94,6 @@ class CreateTokenTests(StripelyTestCase):
         db_session.remove()
 
     def test_luhn_is_enforced_except_for_sandbox_test_cards(self) -> None:
-        """A bad checksum is refused, but the listed test cards (even the non-Luhn one) work."""
         with self.assertRaises(InvalidRequestError):
             self.create(number="4242424242424241")
 
@@ -114,11 +102,9 @@ class CreateTokenTests(StripelyTestCase):
                 self.assertTrue(self.create(number=number)["id"].startswith("tok_st_"))
 
     def test_current_month_is_not_expired(self) -> None:
-        """A card that expires this month still works."""
         self.assertEqual(self.create(exp_year=2026, exp_month=8)["last4"], "4242")
 
     def test_each_call_makes_a_new_reusable_token(self) -> None:
-        """The same card gives two different tokens with one fingerprint."""
         first, second = self.create()["id"], self.create()["id"]
 
         self.assertNotEqual(first, second)

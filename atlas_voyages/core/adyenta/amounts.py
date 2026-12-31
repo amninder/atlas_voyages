@@ -15,15 +15,20 @@ def parse_amount(value: object, currency: object) -> tuple[int, str]:
     """Validate an ``amount`` and convert it to minor units.
 
     Args:
-        value: The ``value`` element, a decimal string such as ``"10.50"``.
-        currency: The ``currency`` element, ``"USD"`` or ``"EUR"``.
+        value (object): The ``value`` element, a decimal string such as ``"10.50"``.
+        currency (object): The ``currency`` element, ``"USD"`` or ``"EUR"``.
 
     Returns:
-        ``(minor_units, currency)``, for example ``(1050, "EUR")``.
+        tuple[int, str]: ``(minor_units, currency)``, for example ``(1050, "EUR")``.
 
     Raises:
-        ValidationFault: The currency is unsupported, or the value is not a positive
-            decimal with at most two decimals.
+        ValidationFault: The currency is unsupported, or the value is not a positive decimal with at
+            most two decimals.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.amounts import parse_amount
+        >>> parse_amount("10.50", "USD")
+        (1050, 'USD')
     """
     if currency not in SUPPORTED_CURRENCIES:
         supported = ", ".join(sorted(SUPPORTED_CURRENCIES))
@@ -45,9 +50,14 @@ def format_amount(minor: int) -> str:
     """Write minor units as a major-unit decimal string.
 
     Args:
-        minor: Amount in cents.
+        minor (int): Amount in cents.
 
     Returns:
-        For example ``"10.50"``.
+        str: For example ``"10.50"``.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.amounts import format_amount
+        >>> format_amount(1050), format_amount(5)
+        ('10.50', '0.05')
     """
     return f"{minor // 100}.{minor % 100:02d}"

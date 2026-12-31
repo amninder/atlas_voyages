@@ -19,6 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Create the tables and indexes."""
     op.create_table(
         "payment_method",
         sa.Column("brand", sa.String(length=32), nullable=False),
@@ -606,6 +607,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the tables and indexes, children first."""
     op.drop_index(
         "uq_ledger_entry_one_charge_per_attempt",
         table_name="ledger_entry",

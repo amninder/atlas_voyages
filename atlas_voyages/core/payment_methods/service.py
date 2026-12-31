@@ -41,16 +41,27 @@ def create_payment_method(ctx: Context, card: CardDetails) -> dict[str, t.Any]:
     at each PSP, so a caller can see that a fallback is not available for this card.
 
     Args:
-        ctx: Provides the PSP clients.
-        card: The card. It is not stored.
+        ctx (Context): Provides the PSP clients.
+        card (CardDetails): The card. It is not stored.
 
     Returns:
-        The saved card: ``id``, ``brand``, ``last4``, expiry and ``psps``, a dict of
-        vendor code to ``"succeeded"`` or the reason there is no token.
+        The saved card: ``id``, ``brand``, ``last4``, expiry and ``psps``, a dict of vendor code to
+            ``"succeeded"`` or the reason there is no token.
 
     Raises:
         CardRejected: Every PSP that answered refused the card details.
         UpstreamUnavailable: No PSP issued a token and not all of them refused the card.
+
+    Example:
+        >>> from atlas_voyages.core.payment_methods.service import create_payment_method
+        >>> from atlas_voyages.integrations import CardDetails
+        >>> view = create_payment_method(ctx, CardDetails("4242424242424242", 8, 2029, "123"))
+        >>> view["brand"], view["last4"]
+        ('visa', '4242')
+        >>> view["psps"]
+        {'stripely': 'succeeded', 'adyenta': 'succeeded'}
+        >>> "4242424242424242" in repr(view)
+        False
     """
     with unit_of_work() as session:
         psps = [

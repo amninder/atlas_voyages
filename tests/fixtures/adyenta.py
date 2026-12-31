@@ -1,5 +1,3 @@
-"""Fixtures for :mod:`atlas_voyages.models.adyenta` (the sandbox processor's tables)."""
-
 import factory
 
 from atlas_voyages.constants.adyenta import KIND_AUTHORISATION, RESULT_AUTHORISED
@@ -13,14 +11,7 @@ CREATED = 1786372290
 
 
 class AdyentaTokenFactory(BaseFactory):
-    """Builds a Visa 4242 :class:`~atlas_voyages.models.adyenta.AdyentaToken`.
-
-    The stored card number is placeholder bytes, not a real encrypted number.
-    """
-
     class Meta:
-        """Factory options."""
-
         model = AdyentaToken
 
     id = factory.Sequence(lambda n: f"ADYC-{n // 10**8 % 10**4:04d}-{n // 10**4 % 10**4:04d}-{n % 10**4:04d}")
@@ -36,14 +27,7 @@ class AdyentaTokenFactory(BaseFactory):
 
 
 class AdyentaTransactionFactory(BaseFactory):
-    """Builds an authorised charge. Pass ``original=...`` and ``kind="refund"`` for a refund.
-
-    Amounts are minor units (1050 is 10.50 EUR).
-    """
-
     class Meta:
-        """Factory options."""
-
         model = AdyentaTransaction
 
     psp_reference = factory.Sequence(lambda n: f"{n + 1:016d}")

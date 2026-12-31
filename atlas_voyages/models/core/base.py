@@ -42,12 +42,12 @@ def configure_engines(
     earlier are disposed and replaced.
 
     Args:
-        urls: Database URL for each bind key, such as ``{None: "...", "audit": "..."}``.
-            When ``None`` (the default), a single default engine is made for an
-            in-memory SQLite database that every thread and connection shares. An
-            empty mapping creates no engines, which clears them.
-        **engine_options: Passed to ``sqlalchemy.create_engine`` for every engine. For
-            the in-memory default they replace ``poolclass=StaticPool`` and
+        urls (Mapping[str | None, str] | None): Database URL for each bind key, such as ``{None:
+            "...", "audit": "..."}``. When ``None`` (the default), a single default engine is made
+            for an in-memory SQLite database that every thread and connection shares. An empty
+            mapping creates no engines, which clears them.
+        **engine_options (Any): Passed to ``sqlalchemy.create_engine`` for every engine. For the
+            in-memory default they replace ``poolclass=StaticPool`` and
             ``connect_args={"check_same_thread": False}``.
     """
     if urls is None:
@@ -80,9 +80,15 @@ class Session(sa_orm.Session):
         """Return the engine for the model or table being queried.
 
         Args:
-            mapper: A mapped class or mapper.
-            clause: A table or a statement that has one.
-            bind: An engine or connection that was given explicitly. It wins.
+            mapper (Any | None): A mapped class or mapper.
+            clause (Any | None): A table or a statement that has one.
+            bind (sqlalchemy.engine.Engine | sqlalchemy.engine.Connection | None): An engine or
+                connection that was given explicitly. It wins.
+            **kwargs (Any): Ignored. Accepted so the signature matches ``Session.get_bind``.
+
+        Returns:
+            sqlalchemy.engine.Engine | sqlalchemy.engine.Connection: The engine for the table's bind
+                key.
 
         Raises:
             sqlalchemy.exc.UnboundExecutionError: The table's bind key has no engine.

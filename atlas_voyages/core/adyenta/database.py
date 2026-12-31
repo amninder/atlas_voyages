@@ -13,7 +13,7 @@ def init_database(settings: Settings) -> None:
     """Create the engine for the ``adyenta`` bind key and its tables.
 
     Args:
-        settings: Provides ``database_url``.
+        settings (Settings): Provides ``database_url``.
     """
     database.init_database(ADYENTA_BIND_KEY, settings.database_url)
 

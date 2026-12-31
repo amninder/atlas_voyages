@@ -1,5 +1,3 @@
-"""Fixtures for :mod:`atlas_voyages.models.payment_method`."""
-
 import factory
 
 from atlas_voyages.models.payment_method import PaymentMethod, PaymentMethodToken
@@ -9,11 +7,7 @@ from .psp import PspFactory
 
 
 class PaymentMethodFactory(BaseFactory):
-    """Builds a Visa :class:`~atlas_voyages.models.payment_method.PaymentMethod`."""
-
     class Meta:
-        """Factory options."""
-
         model = PaymentMethod
 
     brand = "visa"
@@ -23,11 +17,7 @@ class PaymentMethodFactory(BaseFactory):
 
 
 class PaymentMethodTokenFactory(BaseFactory):
-    """Builds a :class:`~atlas_voyages.models.payment_method.PaymentMethodToken`."""
-
     class Meta:
-        """Factory options."""
-
         model = PaymentMethodToken
 
     payment_method = factory.SubFactory(PaymentMethodFactory)

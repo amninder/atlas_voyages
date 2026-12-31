@@ -46,12 +46,12 @@ def failure_outcome(status: int) -> AttemptOutcome:
     """Map the status of a failed call to an outcome.
 
     Args:
-        status: The HTTP status.
+        status (int): The HTTP status.
 
     Returns:
-        ``AUTH_ERROR`` for 401 and 403, ``UNAVAILABLE`` for 429 (the vendor did not
-        process it), ``INVALID_REQUEST`` for other 4xx, and ``UNKNOWN`` for 5xx and
-        for anything unexpected, since work may have started.
+        AttemptOutcome: ``AUTH_ERROR`` for 401 and 403, ``UNAVAILABLE`` for 429 (the vendor did not
+            process it), ``INVALID_REQUEST`` for other 4xx, and ``UNKNOWN`` for 5xx and for anything
+            unexpected, since work may have started.
     """
     if status in (UNAUTHORIZED, FORBIDDEN):
         return AttemptOutcome.AUTH_ERROR
@@ -66,7 +66,14 @@ def failure_outcome(status: int) -> AttemptOutcome:
 
 
 def token_result(response: httpx.Response) -> TokenResult:
-    """Map the answer of ``POST /tokens``."""
+    """Map the answer of ``POST /tokens``.
+
+    Args:
+        response (httpx.Response): The HTTP answer.
+
+    Returns:
+        TokenResult: The outcome, token and card details.
+    """
     body = _json(response)
 
     if response.status_code == CREATED:
@@ -90,6 +97,12 @@ def charge_result(response: httpx.Response) -> ChargeResult:
 
     A 201 is a success. A 402 is a decline: ``insufficient_funds`` is soft and every
     other code is hard. A 500 is unknown, because the charge may exist.
+
+    Args:
+        response (httpx.Response): The HTTP answer.
+
+    Returns:
+        ChargeResult: The outcome, charge id and decline code.
     """
     body = _json(response)
 
@@ -112,7 +125,14 @@ def charge_result(response: httpx.Response) -> ChargeResult:
 
 
 def refund_result(response: httpx.Response) -> RefundResult:
-    """Map the answer of ``POST /refunds``."""
+    """Map the answer of ``POST /refunds``.
+
+    Args:
+        response (httpx.Response): The HTTP answer.
+
+    Returns:
+        RefundResult: The outcome and the refund id.
+    """
     body = _json(response)
 
     if response.status_code == CREATED:

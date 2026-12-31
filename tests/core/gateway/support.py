@@ -1,5 +1,3 @@
-"""Shared test case for the gateway services: in-memory database, fake vendors, fake clock."""
-
 from __future__ import annotations
 
 import datetime as dt
@@ -35,46 +33,23 @@ CARD = CardDetails("4242424242424242", 8, 2029, "987")
 
 
 def ok(reference: str = "ch_1") -> ChargeResult:
-    """A successful charge."""
     return ChargeResult(O.SUCCEEDED, transaction_id=reference)
 
 
 def soft() -> ChargeResult:
-    """A decline another PSP may still accept."""
     return ChargeResult(O.SOFT_DECLINE, decline_code="insufficient_funds", message="no funds")
 
 
 def hard() -> ChargeResult:
-    """A decline that is final."""
     return ChargeResult(O.HARD_DECLINE, decline_code="stolen_card", message="stolen")
 
 
 def out(outcome: O) -> ChargeResult:
-    """A charge that ended in ``outcome`` with no reference."""
     return ChargeResult(outcome, message=outcome.value)
 
 
 class FakeClient:
-    """A vendor client that answers from a script and records what it was asked.
-
-    Attributes:
-        code: The vendor code.
-        idempotent_charges: Whether the gateway may replay an unknown charge.
-        charges: Every ``charge`` call, as a dict of its arguments.
-        refunds: Every ``refund`` call.
-        on_charge: Called with the call's arguments before answering, for checks made
-            while a call is in flight.
-    """
-
     def __init__(self, code: str, *, idempotent: bool, script: t.Iterable[t.Any] = ()) -> None:
-        """Create the client.
-
-        Args:
-            code: The vendor code.
-            idempotent: Value of ``idempotent_charges``.
-            script: Answers for the charge calls, used in order. An exception in the
-                script is raised. When it runs out the test fails.
-        """
         self.code = code
         self.idempotent_charges = idempotent
         self.script = list(script)
@@ -86,7 +61,6 @@ class FakeClient:
         self._tokens = 0
 
     def tokenize(self, card: CardDetails) -> TokenResult:
-        """Issue ``tok-<code>-<n>`` unless ``token_outcome`` says otherwise."""
         self._tokens += 1
 
         if self.token_outcome is not O.SUCCEEDED:
@@ -95,7 +69,6 @@ class FakeClient:
         return TokenResult(O.SUCCEEDED, token=f"tok-{self.code}-{self._tokens}", brand="visa", last4=card.number[-4:])
 
     def charge(self, **kwargs: t.Any) -> ChargeResult:
-        """Record the call and return the next scripted answer."""
         self.charges.append(kwargs)
 
         if self.on_charge:
@@ -112,7 +85,6 @@ class FakeClient:
         return answer
 
     def refund(self, **kwargs: t.Any) -> RefundResult:
-        """Record the call and return the next scripted refund answer."""
         self.refunds.append(kwargs)
 
         if not self.refund_script:
@@ -126,22 +98,11 @@ class FakeClient:
         return answer
 
     def close(self) -> None:
-        """Nothing to close."""
+        pass
 
 
 class GatewayTestCase(unittest.TestCase):
-    """Starts an in-memory gateway database with both PSPs seeded and two fake vendors.
-
-    Attributes:
-        clock: A one-item list with the current time. Replace ``clock[0]`` to move time.
-        stripely: Fake vendor with idempotent charges, priority 10.
-        adyenta: Fake vendor without idempotency, priority 20.
-        ctx: The context to pass to the services.
-        method_id: A saved card that both vendors hold a token for.
-    """
-
     def setUp(self) -> None:
-        """Create the database, seed the PSPs and save one card."""
         self.clock = [START]
         self.stripely = FakeClient("stripely", idempotent=True)
         self.adyenta = FakeClient("adyenta", idempotent=False)
@@ -160,11 +121,9 @@ class GatewayTestCase(unittest.TestCase):
         self.counter = 0
 
     def advance(self, seconds: float) -> None:
-        """Move the clock forward."""
         self.clock[0] += dt.timedelta(seconds=seconds)
 
     def request(self, **overrides: t.Any) -> PaymentRequest:
-        """Return a payment request for 10.50 USD in the US, with a fresh key."""
         self.counter += 1
         args = {
             "idempotency_key": f"pay-{self.counter}", "payment_method_id": self.method_id,
@@ -173,22 +132,18 @@ class GatewayTestCase(unittest.TestCase):
         return PaymentRequest(**{**args, **overrides})
 
     def pay(self, script_stripely: t.Iterable[t.Any] = (), script_adyenta: t.Iterable[t.Any] = (), **overrides: t.Any):
-        """Script both vendors, create a payment and return ``(view, created)``."""
         self.stripely.script.extend(script_stripely)
         self.adyenta.script.extend(script_adyenta)
         return create_payment(self.ctx, self.request(**overrides))
 
     def query(self, statement: t.Any) -> list[t.Any]:
-        """Run a select in its own transaction and return plain rows."""
         with unit_of_work() as session:
             return [row for row in session.execute(statement.execution_options(include_deleted=True)).all()]
 
     def count(self, model: type) -> int:
-        """Count rows of a model."""
         return self.query(sa.select(sa.func.count()).select_from(model))[0][0]
 
     def ledger(self) -> list[tuple[str, int, str, str]]:
-        """Return ``(type, amount, currency, psp)`` of every ledger entry, in order."""
         rows = self.query(
             sa.select(LedgerEntry.entry_type, LedgerEntry.amount_minor, LedgerEntry.currency, LedgerEntry.psp_code).order_by(LedgerEntry.id)
         )

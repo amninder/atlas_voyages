@@ -17,8 +17,8 @@ class TransportFailure(Exception):
     """The HTTP call itself failed. Internal: clients turn it into a result.
 
     Attributes:
-        outcome: ``UNAVAILABLE`` when the request certainly never reached the vendor,
-            ``UNKNOWN`` when it may have.
+        outcome: ``UNAVAILABLE`` when the request certainly never reached the vendor, ``UNKNOWN``
+            when it may have.
         message: A short description with no request data in it.
     """
 
@@ -26,8 +26,8 @@ class TransportFailure(Exception):
         """Store the outcome and message.
 
         Args:
-            outcome: What the failure means for the payment.
-            message: A short description.
+            outcome (AttemptOutcome): What the failure means for the payment.
+            message (str): A short description.
         """
         super().__init__(message)
         self.outcome = outcome

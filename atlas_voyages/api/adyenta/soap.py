@@ -50,17 +50,25 @@ def parse_request(body: bytes, soap_action: str | None) -> tuple[str, Credential
     """Read a SOAP request.
 
     Args:
-        body: The raw HTTP body.
-        soap_action: The ``SOAPAction`` header, quotes and all, or ``None``. When it is
+        body (bytes): The raw HTTP body.
+        soap_action (str | None): The ``SOAPAction`` header, quotes and all, or ``None``. When it is
             given it must name the operation in the body.
 
     Returns:
-        ``(operation, credentials, fields)``, for example
-        ``("AuthoriseAndCapture", Credentials(...), {"merchantAccount": "...", ...})``.
+        tuple[str, Credentials | None, dict]: ``(operation, credentials, fields)``, for example
+            ``("AuthoriseAndCapture", Credentials(...), {"merchantAccount": "...", ...})``.
 
     Raises:
-        ValidationFault: The XML is malformed or unsafe, is not a SOAP envelope with
-            one ``pay:...Request`` element in the body, or the ``SOAPAction`` differs.
+        ValidationFault: The XML is malformed or unsafe, is not a SOAP envelope with one
+            ``pay:...Request`` element in the body, or the ``SOAPAction`` differs.
+
+    Example:
+        >>> from atlas_voyages.api.adyenta.soap import parse_request
+        >>> from atlas_voyages.integrations.adyenta.soap import build_request
+        >>> xml = build_request("GetTransactionStatus", "user", "pass", {"pspReference": "123"})
+        >>> operation, credentials, fields = parse_request(xml.encode(), '"GetTransactionStatus"')
+        >>> operation, credentials.username, fields
+        ('GetTransactionStatus', 'user', {'pspReference': '123'})
     """
     try:
         root = safe_et.fromstring(body, forbid_dtd=True)
@@ -98,11 +106,17 @@ def build_response(operation: str, data: dict[str, str]) -> str:
     """Build a success envelope.
 
     Args:
-        operation: The operation name, such as ``"AuthoriseAndCapture"``.
-        data: The response fields, in the order they should appear.
+        operation (str): The operation name, such as ``"AuthoriseAndCapture"``.
+        data (dict[str, str]): The response fields, in the order they should appear.
 
     Returns:
-        The XML text with a ``pay:<operation>Response`` element.
+        str: The XML text with a ``pay:<operation>Response`` element.
+
+    Example:
+        >>> from atlas_voyages.api.adyenta.soap import build_response
+        >>> xml = build_response("GetTransactionStatus", {"resultCode": "AUTHORISED"})
+        >>> xml.startswith("<?xml"), "AUTHORISED" in xml
+        (True, True)
     """
     children = "".join(f"<pay:{key}>{escape(value)}</pay:{key}>" for key, value in data.items())
     return _envelope(f"<pay:{operation}Response>{children}</pay:{operation}Response>")
@@ -112,10 +126,16 @@ def build_fault(fault: AdyentaFault) -> str:
     """Build a fault envelope.
 
     Args:
-        fault: The fault to report.
+        fault (AdyentaFault): The fault to report.
 
     Returns:
-        The XML text with a ``soap:Fault``.
+        str: The XML text with a ``soap:Fault``.
+
+    Example:
+        >>> from atlas_voyages.api.adyenta.soap import build_fault
+        >>> from atlas_voyages.core.adyenta.errors import InternalFault
+        >>> "[905]" in build_fault(InternalFault())
+        True
     """
     return _envelope(
         f"<soap:Fault><faultcode>{fault.faultcode}</faultcode>"

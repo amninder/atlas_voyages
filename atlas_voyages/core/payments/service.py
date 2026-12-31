@@ -82,17 +82,17 @@ class PaymentRequest:
     """A request to collect money.
 
     Attributes:
-        idempotency_key: The caller's key. A repeat returns the first payment.
-        payment_method_id: The saved card to charge.
-        amount_minor: Amount in minor units, above zero.
-        currency: ISO 4217 code in any case.
-        region: Where the traffic comes from. Only PSPs serving it are used.
-        merchant_reference: Atlas's reference, for example a booking number.
-        expires_at: When the fare expires. Failover stops there. Defaults to the
-            configured window from now.
-        psp: Code of the PSP the caller wants, if any.
-        allow_fallback: Whether other PSPs may be used if the named one cannot take it
-            or fails. Without a named PSP this changes nothing.
+        idempotency_key (str): The caller's key. A repeat returns the first payment.
+        payment_method_id (int): The saved card to charge.
+        amount_minor (int): Amount in minor units, above zero.
+        currency (str): ISO 4217 code in any case.
+        region (Region): Where the traffic comes from. Only PSPs serving it are used.
+        merchant_reference (str): Atlas's reference, for example a booking number.
+        expires_at (datetime.datetime | None): When the fare expires. Failover stops there. Defaults
+            to the configured window from now.
+        psp (str | None): Code of the PSP the caller wants, if any.
+        allow_fallback (bool): Whether other PSPs may be used if the named one cannot take it or
+            fails. Without a named PSP this changes nothing.
     """
 
     idempotency_key: str
@@ -124,14 +124,14 @@ def create_payment(ctx: Context, request: PaymentRequest) -> tuple[dict[str, t.A
     """Collect money, failing over between PSPs until it works or cannot.
 
     Args:
-        ctx: Provides the PSP clients, the clock and the settings.
-        request: What to collect.
+        ctx (Context): Provides the PSP clients, the clock and the settings.
+        request (PaymentRequest): What to collect.
 
     Returns:
-        ``(payment, created)``. ``created`` is false when the idempotency key was seen
-        before: the stored payment is returned and nothing is sent to any PSP. The
-        payment's ``status`` says how it ended. A payment that failed is still a
-        payment, so this does not raise for declines.
+        tuple[dict[str, Any], bool]: ``(payment, created)``. ``created`` is false when the
+            idempotency key was seen before: the stored payment is returned and nothing is sent to
+            any PSP. The payment's ``status`` says how it ended. A payment that failed is still a
+            payment, so this does not raise for declines.
 
     Raises:
         IdempotencyConflict: The key was used with different parameters.
@@ -139,6 +139,37 @@ def create_payment(ctx: Context, request: PaymentRequest) -> tuple[dict[str, t.A
         NotFound: The card does not exist.
         NoEligiblePsp: No PSP can take this card, region and currency right now.
         PspUnavailable: The named PSP cannot take it and ``allow_fallback`` is off.
+
+    Example:
+        >>> from atlas_voyages.core.payments.service import PaymentRequest, create_payment
+        >>> from atlas_voyages.models.enums import Region
+        >>> request = PaymentRequest(
+        ...     idempotency_key="bkg-1",
+        ...     payment_method_id=method_id,
+        ...     amount_minor=1050,
+        ...     currency="USD",
+        ...     region=Region.US,
+        ...     merchant_reference="BKG-1",
+        ... )
+        >>> payment, created = create_payment(ctx, request)
+        >>> payment["status"], created
+        ('succeeded', True)
+        >>> [(a["psp"], a["outcome"]) for a in payment["attempts"]]
+        [('stripely', 'succeeded')]
+
+        A second call with the same key returns the first payment and charges nothing:
+
+        >>> again, created = create_payment(ctx, request)
+        >>> created, again["id"] == payment["id"]
+        (False, True)
+
+        The same key with another amount is refused:
+
+        >>> import dataclasses
+        >>> create_payment(ctx, dataclasses.replace(request, amount_minor=2000))
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.gateway.errors.IdempotencyConflict: ...
     """
     try:
         payment_id, replay = _open(ctx, request)
@@ -157,14 +188,34 @@ def get_payment(ctx: Context, payment_id: int) -> dict[str, t.Any]:
     """Return a payment with its attempts and refunds.
 
     Args:
-        ctx: Unused, kept so every service takes the context first.
-        payment_id: The payment's id.
+        ctx (Context): Unused, kept so every service takes the context first.
+        payment_id (int): The payment's id.
 
     Returns:
-        The payment view.
+        dict[str, Any]: The payment view.
 
     Raises:
         NotFound: There is no such payment.
+
+    Example:
+        >>> from atlas_voyages.core.payments.service import PaymentRequest, create_payment
+        >>> from atlas_voyages.models.enums import Region
+        >>> request = PaymentRequest(
+        ...     idempotency_key="bkg-1",
+        ...     payment_method_id=method_id,
+        ...     amount_minor=1050,
+        ...     currency="USD",
+        ...     region=Region.US,
+        ...     merchant_reference="BKG-1",
+        ... )
+        >>> payment, _ = create_payment(ctx, request)
+        >>> from atlas_voyages.core.payments.service import get_payment
+        >>> get_payment(ctx, payment["id"])["status"]
+        'succeeded'
+        >>> get_payment(ctx, 999)
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.gateway.errors.NotFound: ...
     """
     with unit_of_work() as session:
         payment = session.get(Payment, payment_id)
@@ -302,8 +353,8 @@ def _prepare(ctx: Context, payment_id: int) -> _Plan | None:
     """Pick the next PSP and save the attempt, or settle the payment.
 
     Returns:
-        The plan for the call, or ``None`` when the payment is no longer pending (done,
-        expired or out of PSPs).
+        The plan for the call, or ``None`` when the payment is no longer pending (done, expired or
+            out of PSPs).
     """
     with unit_of_work() as session:
         payment = session.get(Payment, payment_id)
@@ -388,6 +439,11 @@ def _call(ctx: Context, plan: _Plan) -> ChargeResult:
         return ChargeResult(O.UNAVAILABLE, message="No client is configured for this PSP.")
 
     def send() -> ChargeResult:
+        """Make one charge call and return the vendor answer.
+
+        Returns:
+            ChargeResult: The vendor's answer.
+        """
         try:
             return client.charge(
                 token=plan.token,

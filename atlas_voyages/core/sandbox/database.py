@@ -22,10 +22,10 @@ def init_database(bind_key: str | None, database_url: str, *, create_tables: boo
     An engine already registered for the key is disposed and replaced.
 
     Args:
-        bind_key: The sandbox's bind key, such as ``"adyenta"``.
-        database_url: SQLAlchemy URL of the sandbox database.
-        create_tables: Create the tables on the metadata. The gateway turns this off
-            for a real database, which is migrated instead.
+        bind_key (str | None): The sandbox's bind key, such as ``"adyenta"``.
+        database_url (str): SQLAlchemy URL of the sandbox database.
+        create_tables (bool): Create the tables on the metadata. The gateway turns this off for a
+            real database, which is migrated instead.
     """
     options: dict[str, object] = {}
 
@@ -49,7 +49,7 @@ def dispose_database(bind_key: str) -> None:
     """Close the sessions and the engine of one sandbox. Other engines stay.
 
     Args:
-        bind_key: The sandbox's bind key.
+        bind_key (str): The sandbox's bind key.
     """
     db_session.remove()
     engine = engines.pop(bind_key, None)

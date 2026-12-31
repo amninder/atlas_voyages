@@ -24,7 +24,14 @@ class Request(BaseModel):
 
 
 class CardIn(Request):
-    """Card details. They are sent to the PSPs and never stored."""
+    """Card details. They are sent to the PSPs and never stored.
+
+    Attributes:
+        number (SecretStr): Card number. Never stored.
+        exp_month (int): Card expiry month, 1 to 12.
+        exp_year (int): Card expiry year, four digits.
+        cvc (SecretStr): Card security code. Never stored.
+    """
 
     number: SecretStr = Field(examples=["4242424242424242"])
     exp_month: StrictInt = Field(ge=1, le=12, examples=[8])
@@ -33,13 +40,28 @@ class CardIn(Request):
 
 
 class PaymentMethodIn(Request):
-    """Body of ``POST /payment-methods``."""
+    """Body of ``POST /payment-methods``.
+
+    Attributes:
+        card (CardIn): The card details.
+    """
 
     card: CardIn
 
 
 class PaymentMethodOut(BaseModel):
-    """A saved card, with what happened at each PSP."""
+    """A saved card, with what happened at each PSP.
+
+    Attributes:
+        id (int): Primary key.
+        brand (str): Card brand, such as ``visa``.
+        last4 (str): Last four digits of the card.
+        exp_month (int): Card expiry month, 1 to 12.
+        exp_year (int): Card expiry year, four digits.
+        created_at (datetime.datetime): When the row was created.
+        psps (dict[str, str]): PSP code to 'succeeded' or why it issued no token. A PSP without a
+            token cannot take part in failover.
+    """
 
     id: int
     brand: str
@@ -54,7 +76,19 @@ class PaymentMethodOut(BaseModel):
 
 
 class PaymentIn(Request):
-    """Body of ``POST /payments``."""
+    """Body of ``POST /payments``.
+
+    Attributes:
+        payment_method_id (int): Id of the saved card.
+        amount_minor (int): Amount in minor units, such as cents.
+        currency (str): ISO 4217 currency code.
+        region (Region): Where the traffic comes from. Only PSPs serving it are used.
+        merchant_reference (str): Atlas's own reference, such as a booking id.
+        expires_at (datetime.datetime | None): When the fare expires. Failover stops there. Defaults
+            to a few minutes from now.
+        psp (str | None): Code of the PSP you want to use.
+        allow_fallback (bool): Let other PSPs take over if the named one cannot, or fails.
+    """
 
     payment_method_id: StrictInt
     amount_minor: MinorUnits
@@ -73,7 +107,20 @@ class PaymentIn(Request):
 
 
 class AttemptOut(BaseModel):
-    """One try at one PSP."""
+    """One try at one PSP.
+
+    Attributes:
+        sequence (int): Position of the attempt, starting at 1.
+        psp (str | None): The PSP.
+        outcome (str | None): succeeded, soft_decline, hard_decline, invalid_request, auth_error,
+            unknown or unavailable. Empty while in flight.
+        decline_code (str | None): The vendor's reason for a decline.
+        psp_transaction_id (str | None): The vendor's id for the charge.
+        error_message (str | None): Free text about what went wrong.
+        started_at (datetime.datetime): When the attempt began.
+        completed_at (datetime.datetime | None): When the answer came back, or ``None`` while in
+            flight.
+    """
 
     sequence: int
     psp: str | None
@@ -86,7 +133,19 @@ class AttemptOut(BaseModel):
 
 
 class RefundOut(BaseModel):
-    """A refund."""
+    """A refund.
+
+    Attributes:
+        id (int): Primary key.
+        payment_id (int): Id of the payment.
+        status (str): pending, succeeded, failed or unknown. Unknown is never retried.
+        amount_minor (int): Amount in minor units, such as cents.
+        currency (str): ISO 4217 currency code.
+        psp_refund_id (str | None): The vendor's id for the refund.
+        reason (str | None): Why the refund was made.
+        error_message (str | None): Free text about what went wrong.
+        created_at (datetime.datetime): When the row was created.
+    """
 
     id: int
     payment_id: int
@@ -100,7 +159,26 @@ class RefundOut(BaseModel):
 
 
 class PaymentOut(BaseModel):
-    """A payment with how it went."""
+    """A payment with how it went.
+
+    Attributes:
+        id (int): Primary key.
+        status (str): pending, succeeded, failed, expired, needs_reconciliation, partially_refunded
+            or refunded.
+        amount_minor (int): Amount in minor units, such as cents.
+        currency (str): ISO 4217 currency code.
+        region (str): Traffic region: ``us``, ``eu`` or ``east_asia``.
+        merchant_reference (str): Atlas's own reference, such as a booking id.
+        payment_method_id (int | None): Id of the saved card.
+        requested_psp (str | None): The PSP the caller asked for, if any.
+        allow_fallback (bool): Whether other PSPs may take over from the named one.
+        deadline_at (datetime.datetime): When failover stops.
+        created_at (datetime.datetime): When the row was created.
+        attempts (list[AttemptOut]): The tries at PSPs, in order.
+        refunds (list[RefundOut]): The refunds.
+        refunded_minor (int): What has been refunded, in minor units.
+        refundable_minor (int): What can still be refunded, in minor units.
+    """
 
     id: int
     status: str = Field(description="pending, succeeded, failed, expired, needs_reconciliation, partially_refunded or refunded.")
@@ -120,14 +198,25 @@ class PaymentOut(BaseModel):
 
 
 class RefundIn(Request):
-    """Body of ``POST /payments/{id}/refunds``. The amount is always explicit."""
+    """Body of ``POST /payments/{id}/refunds``. The amount is always explicit.
+
+    Attributes:
+        amount_minor (int): Amount in minor units, such as cents.
+        reason (str | None): Why the refund was made.
+    """
 
     amount_minor: MinorUnits
     reason: str | None = Field(default=None, max_length=255)
 
 
 class HealthOut(BaseModel):
-    """The latest health check of a PSP."""
+    """The latest health check of a PSP.
+
+    Attributes:
+        status (str): Current state.
+        checked_at (datetime.datetime): When the check was made.
+        latency_ms (int | None): How long the call took, in milliseconds.
+    """
 
     status: str
     checked_at: dt.datetime
@@ -135,7 +224,19 @@ class HealthOut(BaseModel):
 
 
 class PspOut(BaseModel):
-    """A PSP and whether it can take payments now."""
+    """A PSP and whether it can take payments now.
+
+    Attributes:
+        code (str): Short code that does not change.
+        name (str): Display name.
+        enabled (bool): Whether the PSP is switched on.
+        configured (bool): Whether the gateway has a client for it.
+        available (bool): Enabled, configured and not recently down.
+        priority (int): Order of preference. Lower is tried first.
+        currencies (list[str]): ISO currency codes the PSP accepts.
+        regions (list[str]): Regions the PSP serves.
+        health (HealthOut | None): The latest health check, or ``None`` if there is none.
+    """
 
     code: str
     name: str
@@ -149,20 +250,40 @@ class PspOut(BaseModel):
 
 
 class ErrorBody(BaseModel):
-    """The ``error`` object."""
+    """The ``error`` object.
+
+    Attributes:
+        code (str): Short machine-readable code.
+        message (str): Human-readable explanation.
+    """
 
     code: str
     message: str
 
 
 class ErrorOut(BaseModel):
-    """Every error answer has this shape."""
+    """Every error answer has this shape.
+
+    Attributes:
+        error (ErrorBody): The error.
+    """
 
     error: ErrorBody
 
 
 class NetLine(BaseModel):
-    """Money for one currency, and one PSP when it is in ``by_psp``."""
+    """Money for one currency, and one PSP when it is in ``by_psp``.
+
+    Attributes:
+        currency (str): ISO 4217 currency code.
+        psp (str | None): The PSP.
+        charges_minor (int): Money charged, in minor units.
+        refunds_minor (int): Refunded, as a positive number.
+        net_minor (int): Charges minus refunds. Vendor fees are not subtracted.
+        fees_minor (int): Vendor fees, in minor units. Shown but not taken off net.
+        charge_count (int): Number of charge entries.
+        refund_count (int): Number of refund entries.
+    """
 
     currency: str
     psp: str | None = None
@@ -175,7 +296,13 @@ class NetLine(BaseModel):
 
 
 class UnsettledLine(BaseModel):
-    """Money whose outcome is not in the ledger."""
+    """Money whose outcome is not in the ledger.
+
+    Attributes:
+        currency (str): ISO 4217 currency code.
+        count (int): How many.
+        amount_minor (int): Amount in minor units, such as cents.
+    """
 
     currency: str
     count: int
@@ -183,14 +310,27 @@ class UnsettledLine(BaseModel):
 
 
 class Unsettled(BaseModel):
-    """What finance should chase."""
+    """What finance should chase.
+
+    Attributes:
+        payments_needing_reconciliation (list[UnsettledLine]): Payments whose outcome is unknown.
+        refunds_unknown (list[UnsettledLine]): Refunds whose outcome is unknown.
+    """
 
     payments_needing_reconciliation: list[UnsettledLine]
     refunds_unknown: list[UnsettledLine]
 
 
 class NetReportOut(BaseModel):
-    """Answer of ``GET /reports/net``."""
+    """Answer of ``GET /reports/net``.
+
+    Attributes:
+        from_ (datetime.date): First day of the report, UTC.
+        to (datetime.date): Last day of the report, UTC. Included.
+        totals (list[NetLine]): Money per currency.
+        by_psp (list[NetLine]): Money per PSP and currency.
+        unsettled (Unsettled): Money whose outcome is not in the ledger yet.
+    """
 
     from_: dt.date = Field(alias="from")
     to: dt.date

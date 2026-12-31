@@ -20,7 +20,7 @@ def init_database(settings: Settings) -> None:
     and the gateway refuses to start on one that is not.
 
     Args:
-        settings: Provides ``database_url``.
+        settings (Settings): Provides ``database_url``.
 
     Raises:
         SchemaOutOfDate: A real database is not at the latest migration.

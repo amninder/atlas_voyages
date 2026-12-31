@@ -17,14 +17,14 @@ class Settings:
     """Configuration of the sandbox. Secrets are left out of ``repr``.
 
     Attributes:
-        api_key: Exact API key to accept. When ``None``, any key that starts with
+        api_key (str | None): Exact API key to accept. When ``None``, any key that starts with
             ``API_KEY_PREFIX`` is accepted.
-        database_url: SQLAlchemy URL of the sandbox database. In-memory SQLite by
-            default, so every start is clean.
-        encryption_key: AES-256 key that protects stored card numbers. A new random
-            key per process by default, so use a fixed one with a file database.
-        fingerprint_secret: HMAC secret for the card fingerprint.
-        hang_seconds: How long the ``4000 0000 0000 5900`` card stays silent.
+        database_url (str): SQLAlchemy URL of the sandbox database. In-memory SQLite by default, so
+            every start is clean.
+        encryption_key (bytes): AES-256 key that protects stored card numbers. A new random key per
+            process by default, so use a fixed one with a file database.
+        fingerprint_secret (bytes): HMAC secret for the card fingerprint.
+        hang_seconds (float): How long the ``4000 0000 0000 5900`` card stays silent.
     """
 
     api_key: str | None = dataclasses.field(default=None, repr=False)
@@ -38,16 +38,25 @@ class Settings:
         """Read settings from ``STRIPELY_*`` environment variables.
 
         Args:
-            environ: The variables to read. Defaults to ``os.environ``.
+            environ (Mapping[str, str] | None): The variables to read. Defaults to ``os.environ``.
 
         Returns:
-            The settings. Keys given as base64 in ``STRIPELY_ENCRYPTION_KEY`` and
-            ``STRIPELY_FINGERPRINT_SECRET`` are decoded.
+            Settings: The settings. Keys given as base64 in ``STRIPELY_ENCRYPTION_KEY`` and
+                ``STRIPELY_FINGERPRINT_SECRET`` are decoded.
         """
         env = os.environ if environ is None else environ
         defaults = cls()
 
         def secret(name: str, default: bytes) -> bytes:
+            """Read one secret from the environment as bytes.
+
+            Args:
+                name (str): The environment variable.
+                default (bytes): The value used when it is not set.
+
+            Returns:
+                bytes: The value as bytes.
+            """
             value = env.get(name)
             return base64.b64decode(value) if value else default
 
@@ -67,9 +76,11 @@ class Context:
     """Everything the services need from the outside world.
 
     Attributes:
-        settings: The sandbox settings.
-        now: Returns the current time as Unix seconds. Replaced by a fixed clock in tests.
-        sleep: Blocks for a number of seconds. Replaced by a fake in tests.
+        settings (Settings): The sandbox settings.
+        now (Callable[[], float]): Returns the current time as Unix seconds. Replaced by a fixed
+            clock in tests.
+        sleep (Callable[[float], None]): Blocks for a number of seconds. Replaced by a fake in
+            tests.
     """
 
     settings: Settings

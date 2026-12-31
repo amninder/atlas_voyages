@@ -39,6 +39,21 @@ class LedgerEntry(IdMixin, Model):
     A charge must be positive and a refund or fee negative. An attempt has at most one
     charge entry, and a refund has at most one entry of each type, so a retried posting
     cannot double-count. An attempt can have many refund entries, one per partial refund.
+
+    Attributes:
+        entry_type (LedgerEntryType): ``charge``, ``refund`` or ``fee``.
+        amount_minor (int): Amount in minor units, such as cents.
+        currency (str): ISO 4217 currency code.
+        psp_code (str): Code of the PSP, copied so the ledger stands alone.
+        psp_id (int | None): Id of the PSP.
+        payment_id (int | None): Id of the payment.
+        payment_attempt_id (int | None): Id of the attempt that caused the entry.
+        refund_id (int | None): Id of the refund.
+        occurred_at (datetime.datetime): When the money moved.
+        psp (Psp | None): The PSP.
+        payment (Payment | None): The payment this row belongs to.
+        attempt (PaymentAttempt | None): The payment attempt that was charged.
+        refund (Refund | None): The refund.
     """
 
     __table_args__ = (

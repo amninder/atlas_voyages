@@ -28,15 +28,21 @@ def build_clients(
     """Build one client per vendor code.
 
     Args:
-        codes: The vendors to build. Defaults to every known vendor.
-        environ: The variables to read. Defaults to ``os.environ``.
-        http: One HTTP client shared by all of them, for tests.
+        codes (Iterable[str] | None): The vendors to build. Defaults to every known vendor.
+        environ (Mapping[str, str] | None): The variables to read. Defaults to ``os.environ``.
+        http (httpx.Client | None): One HTTP client shared by all of them, for tests.
 
     Returns:
-        Vendor code to client.
+        dict[str, PspClient]: Vendor code to client.
 
     Raises:
         ConfigurationError: A code is unknown, or a vendor's settings are missing.
+
+    Example:
+        >>> from atlas_voyages.integrations import build_clients
+        >>> clients = build_clients(["stripely"], {"STRIPELY_API_KEY": "sk_test_demo"})
+        >>> sorted(clients), clients["stripely"].idempotent_charges
+        (['stripely'], True)
     """
     env = os.environ if environ is None else environ
     clients: dict[str, PspClient] = {}

@@ -22,6 +22,19 @@ class AdyentaToken(Model):
 
     ``behavior`` is decided from the card number when the token is created, so a
     charge never has to decrypt the number.
+
+    Attributes:
+        id (str): The token alias.
+        brand (str): Card brand, such as ``visa``.
+        last4 (str): Last four digits of the card.
+        exp_month (int): Card expiry month, 1 to 12.
+        exp_year (int): Card expiry year, four digits.
+        fingerprint (str): A hash that identifies the card number without revealing it.
+        behavior (CardBehavior): What the sandbox does for this card.
+        pan_ciphertext (bytes): The card number, encrypted with AES-256-GCM.
+        pan_nonce (bytes): The nonce used to encrypt the card number.
+        created (int): Creation time as a Unix timestamp.
+        transactions (list[AdyentaTransaction]): The transactions made with this token.
     """
 
     __bind_key__ = ADYENTA_BIND_KEY
@@ -47,6 +60,23 @@ class AdyentaTransaction(Model):
 
     A token that was charged cannot be deleted (RESTRICT). A refund belongs to its
     charge and goes with it (CASCADE). Amounts are minor units (cents).
+
+    Attributes:
+        psp_reference (str): The vendor's reference for the transaction.
+        kind (str): The kind of record.
+        result_code (str): The vendor's result code.
+        merchant_account (str): The merchant account the transaction belongs to.
+        merchant_reference (str | None): Atlas's own reference, such as a booking id.
+        amount_minor (int): Amount in minor units, such as cents.
+        currency (str): ISO 4217 currency code.
+        card_token (str | None): The token alias that stands for the card.
+        original_psp_reference (str | None): The reference of the charge that is refunded.
+        refusal_code (str | None): The vendor's refusal code.
+        refusal_reason (str | None): The vendor's refusal text.
+        created (int): Creation time as a Unix timestamp.
+        token (AdyentaToken | None): The PSP's token for the card.
+        original (AdyentaTransaction | None): The transaction a refund belongs to.
+        refunds (list[AdyentaTransaction]): The refunds.
     """
 
     __bind_key__ = ADYENTA_BIND_KEY

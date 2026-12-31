@@ -9,11 +9,18 @@ def normalize_pan(pan: str) -> str | None:
     """Strip separators from a card number and check that it is well formed.
 
     Args:
-        pan: The card number as typed, possibly with spaces or dashes.
+        pan (str): The card number as typed, possibly with spaces or dashes.
 
     Returns:
-        The digits only, or ``None`` if the input is not ASCII digits or its length
-        is outside ``PAN_MIN_LENGTH`` to ``PAN_MAX_LENGTH``.
+        str | None: The digits only, or ``None`` if the input is not ASCII digits or its length is
+            outside ``PAN_MIN_LENGTH`` to ``PAN_MAX_LENGTH``.
+
+    Example:
+        >>> from atlas_voyages.utils.pan import normalize_pan
+        >>> normalize_pan("4242 4242-4242 4242")
+        '4242424242424242'
+        >>> normalize_pan("not a number") is None
+        True
     """
     digits = pan.translate(_STRIP_SEPARATORS)
 

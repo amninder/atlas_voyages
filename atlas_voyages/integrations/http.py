@@ -25,10 +25,15 @@ def clip(text: object) -> str | None:
     """Return vendor text cut to a safe length, or ``None`` if it is not text.
 
     Args:
-        text: A message from a vendor answer.
+        text (object): A message from a vendor answer.
 
     Returns:
-        The text, at most ``MAX_MESSAGE_LENGTH`` characters, or ``None``.
+        str | None: The text, at most ``MAX_MESSAGE_LENGTH`` characters, or ``None``.
+
+    Example:
+        >>> from atlas_voyages.integrations.http import clip
+        >>> len(clip("x" * 1000)), clip(None)
+        (200, None)
     """
     return text[:MAX_MESSAGE_LENGTH] if isinstance(text, str) and text else None
 
@@ -42,13 +47,13 @@ def send(client: httpx.Client, method: str, url: str, **kwargs: t.Any) -> httpx.
     ``UNKNOWN``. The messages name the kind of failure and never include the request.
 
     Args:
-        client: The HTTP client.
-        method: ``"GET"`` or ``"POST"``.
-        url: The full URL.
-        **kwargs: Passed to :meth:`httpx.Client.request`.
+        client (httpx.Client): The HTTP client.
+        method (str): ``"GET"`` or ``"POST"``.
+        url (str): The full URL.
+        **kwargs (Any): Passed to :meth:`httpx.Client.request`.
 
     Returns:
-        The response, whatever its status.
+        httpx.Response: The response, whatever its status.
 
     Raises:
         TransportFailure: The call did not produce a response.

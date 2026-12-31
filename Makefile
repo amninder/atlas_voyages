@@ -3,7 +3,7 @@
 PACKAGE      ?= atlas_voyages
 REQUIREMENTS ?= requires/dev.txt
 
-.PHONY: help init clean clean-pyc clean-test lint format test coverage migrate migration rollback gateway stripely-mock adyenta-mock purge-deleted
+.PHONY: help init clean clean-pyc clean-test lint format test coverage docs docs-clean migrate migration rollback gateway stripely-mock adyenta-mock purge-deleted
 .DEFAULT_GOAL := help
 
 help: ## show this help
@@ -23,6 +23,12 @@ test: ## run the pytest suite
 
 coverage: ## run the pytest suite and write the coverage files (.coverage, coverage.xml)
 	pytest --cov=$(PACKAGE) --cov-report=term-missing --cov-report=xml
+
+docs: ## build the Sphinx docs in docs/_build/html (warnings are errors)
+	$(MAKE) -C docs html
+
+docs-clean: ## remove the built docs
+	$(MAKE) -C docs clean
 
 migrate: ## apply database migrations up to the latest (needs GATEWAY_DATABASE_URL)
 	alembic upgrade head

@@ -1,5 +1,3 @@
-"""Shared test case for the gateway domain models."""
-
 import datetime as dt
 import unittest
 
@@ -32,15 +30,11 @@ TABLES = [getattr(models, name).__table__ for name in models.__all__]
 
 
 def _enable_foreign_keys(dbapi_connection, _record) -> None:
-    """Make SQLite enforce foreign keys, so ON DELETE rules really run."""
     dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
 
 class DomainTestCase(unittest.TestCase):
-    """Creates the domain tables on in-memory SQLite with foreign keys enforced."""
-
     def setUp(self) -> None:
-        """Create the engine and the tables, and seed one connected object graph."""
         configure_engines(
             {None: "sqlite://"},
             poolclass=StaticPool,
@@ -107,7 +101,6 @@ class DomainTestCase(unittest.TestCase):
         configure_engines({})
 
     def delete(self, obj: Model) -> None:
-        """Hard-delete a row with SQL, so only the database's ON DELETE rule acts."""
         table = type(obj).__table__
         with allow_hard_delete():
             db_session.execute(sa.delete(table).where(table.c.id == obj.id))
@@ -116,5 +109,4 @@ class DomainTestCase(unittest.TestCase):
         db_session.expire_all()
 
     def count(self, cls: type[Model]) -> int:
-        """Return the number of rows of a model."""
         return db_session.scalar(sa.select(sa.func.count()).select_from(cls))
