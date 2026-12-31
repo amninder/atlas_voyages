@@ -1,0 +1,74 @@
+# nginx config of the openapi container (Swagger UI). Based on the template shipped in the
+# swaggerapi/swagger-ui image; the entrypoint fills in $PORT, $BASE_URL and #SWAGGER_ROOT.
+#
+# It also forwards /gateway/, /stripely/ and /adyenta/ to the atlas_voyages container, which is
+# where "Try it out" in Swagger UI sends its requests. The browser only talks to this container,
+# so the services need no CORS settings.
+
+  types {
+    text/plain yaml;
+    text/plain yml;
+  }
+
+  gzip on;
+  gzip_static on;
+  gzip_disable "msie6";
+
+  gzip_vary on;
+  gzip_types text/plain text/css application/javascript;
+
+  map $request_method $access_control_max_age {
+    OPTIONS 1728000; # 20 days
+  }
+  server_tokens off; # Hide Nginx version
+
+  server {
+    listen            $PORT;
+    server_name       localhost;
+    index             index.html index.htm;
+
+    # Docker's DNS, so nginx starts even if atlas_voyages is not up yet.
+    resolver 127.0.0.11 valid=10s;
+
+    location /gateway/ {
+      set $upstream http://atlas_voyages:4000;
+      rewrite ^/gateway/(.*)$ /$1 break;
+      proxy_pass $upstream;
+      proxy_read_timeout 60s;
+    }
+
+    location /stripely/ {
+      set $upstream http://atlas_voyages:4001;
+      rewrite ^/stripely/(.*)$ /$1 break;
+      proxy_pass $upstream;
+      proxy_read_timeout 60s;
+    }
+
+    location /adyenta/ {
+      set $upstream http://atlas_voyages:4002;
+      rewrite ^/adyenta/(.*)$ /$1 break;
+      proxy_pass $upstream;
+      proxy_read_timeout 60s;
+    }
+
+    location $BASE_URL {
+      absolute_redirect off;
+      alias            /usr/share/nginx/html/;
+      expires 1d;
+
+      location ~ swagger-initializer.js {
+        expires -1;
+        include templates/cors.conf;
+      }
+
+      location ~* \.(?:json|yml|yaml)$ {
+        #SWAGGER_ROOT
+        expires -1;
+
+        include templates/cors.conf;
+      }
+
+      include templates/cors.conf;
+      include templates/embedding.conf;
+    }
+  }

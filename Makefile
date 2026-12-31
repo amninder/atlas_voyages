@@ -3,7 +3,7 @@
 PACKAGE      ?= atlas_voyages
 REQUIREMENTS ?= requires/dev.txt
 
-.PHONY: help init clean clean-pyc clean-test lint format test coverage docs docs-clean migrate migration rollback gateway stripely-mock adyenta-mock purge-deleted
+.PHONY: help init clean clean-pyc clean-test lint format test coverage docs docs-clean docker-up docker-down docker-logs openapi migrate migration rollback gateway stripely-mock adyenta-mock purge-deleted
 .DEFAULT_GOAL := help
 
 help: ## show this help
@@ -29,6 +29,18 @@ docs: ## build the Sphinx docs in docs/_build/html (warnings are errors)
 
 docs-clean: ## remove the built docs
 	$(MAKE) -C docs clean
+
+openapi: ## regenerate compose/openapi/openapi.yaml from the apps
+	PYTHONPATH=. python tools/build_openapi.py
+
+docker-up: ## build and start the gateway, the sandboxes and PostgreSQL in Docker (needs .env)
+	docker compose up --build -d
+
+docker-down: ## stop the Docker services (the database volume is kept)
+	docker compose down
+
+docker-logs: ## follow the logs of the Docker services
+	docker compose logs -f
 
 migrate: ## apply database migrations up to the latest (needs GATEWAY_DATABASE_URL)
 	alembic upgrade head
