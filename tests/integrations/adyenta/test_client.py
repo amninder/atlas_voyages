@@ -1,5 +1,3 @@
-"""Tests for the Adyenta client: against the real mock, and against odd answers."""
-
 import unittest
 
 import httpx
@@ -34,7 +32,6 @@ CHARGED = (
 
 
 def refused(code: str, reason: str = "Nope") -> str:
-    """Return a ``REFUSED`` charge response body."""
     return (
         "<pay:AuthoriseAndCaptureResponse><pay:pspReference>111</pay:pspReference>"
         f"<pay:resultCode>REFUSED</pay:resultCode><pay:refusalCode>{code}</pay:refusalCode>"
@@ -43,27 +40,21 @@ def refused(code: str, reason: str = "Nope") -> str:
 
 
 class ContractTests(unittest.TestCase):
-    """The client against the real Adyenta mock, through its SOAP interface."""
-
     def setUp(self) -> None:
-        """Start the mock and build a client that talks to it."""
         self.server = start_adyenta()
         self.addCleanup(stop, self.server)
         self.client = AdyentaClient(ADYENTA_URL, ADYENTA_USER, ADYENTA_PASSWORD, http=self.server)
 
     def token(self, number: str = GOOD) -> str:
-        """Tokenize a card and return the token."""
         result = self.client.tokenize(card(number))
         self.assertTrue(result.succeeded, result)
         return result.token
 
     def charge(self, token: str, key: str = "key-1", **overrides):
-        """Charge a token with default values."""
         args = {"token": token, "amount_minor": 1050, "currency": "EUR", "reference": "BKG-1", "idempotency_key": key}
         return self.client.charge(**{**args, **overrides})
 
     def test_tokenize(self) -> None:
-        """A good card gives an Adyenta token. Brand and last4 are worked out locally."""
         result = self.client.tokenize(card())
 
         self.assertEqual(result.outcome, O.SUCCEEDED)
@@ -71,7 +62,6 @@ class ContractTests(unittest.TestCase):
         self.assertEqual((result.brand, result.last4), ("visa", "4242"))
 
     def test_tokenize_refuses_bad_cards_without_echoing_them(self) -> None:
-        """A failed checksum, an expired card and a missing code are invalid requests."""
         for name, bad in {
             "checksum": card("4242424242424241"),
             "expired": card(exp_year=2025),
@@ -86,14 +76,12 @@ class ContractTests(unittest.TestCase):
                 self.assertNotIn("4242", result.message or "")
 
     def test_success(self) -> None:
-        """A good charge returns the 16-digit ``pspReference``."""
         result = self.charge(self.token())
 
         self.assertEqual(result.outcome, O.SUCCEEDED)
         self.assertRegex(result.transaction_id, r"^\d{16}$")
 
     def test_sandbox_test_cards(self) -> None:
-        """Refusals are declines with a reference. System errors and hangs are unknown."""
         expected = {
             INSUFFICIENT: (O.SOFT_DECLINE, "51", True),
             STOLEN: (O.HARD_DECLINE, "43", True),
@@ -109,11 +97,9 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(result.transaction_id is not None, has_reference)
 
     def test_refusal_keeps_the_vendors_reason(self) -> None:
-        """The refusal text is passed on."""
         self.assertEqual(self.charge(self.token(INSUFFICIENT)).message, "Not enough balance")
 
     def test_there_is_no_idempotency(self) -> None:
-        """The same charge sent twice is two transactions, whatever the key."""
         token = self.token()
         first = self.charge(token, key="same")
         again = self.charge(token, key="same")
@@ -123,7 +109,6 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(self.client.idempotent_charges)
 
     def test_invalid_requests(self) -> None:
-        """Another vendor's token and an unsupported currency are invalid requests."""
         token = self.token()
 
         self.assertEqual(self.charge("tok_st_abc").outcome, O.INVALID_REQUEST)
@@ -131,7 +116,6 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(self.charge(token, currency="eur").succeeded)
 
     def test_wrong_credentials_are_an_auth_error(self) -> None:
-        """A bad password gives ``AUTH_ERROR`` for every call."""
         client = AdyentaClient(ADYENTA_URL, ADYENTA_USER, "wrong", http=self.server)
 
         self.assertEqual(client.tokenize(card()).outcome, O.AUTH_ERROR)
@@ -142,7 +126,6 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(client.refund(transaction_id="1", amount_minor=1, currency="EUR").outcome, O.AUTH_ERROR)
 
     def test_refunds(self) -> None:
-        """A refund has its own new reference. More than is left is an invalid request."""
         charge = self.charge(self.token())
 
         first = self.client.refund(transaction_id=charge.transaction_id, amount_minor=400, currency="EUR")
@@ -155,7 +138,6 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(over.outcome, O.INVALID_REQUEST)
 
     def test_refund_of_an_unknown_reference_or_wrong_currency(self) -> None:
-        """Both are invalid requests."""
         charge = self.charge(self.token())
 
         self.assertEqual(self.client.refund(transaction_id="0000000000000000", amount_minor=1, currency="EUR").outcome, O.INVALID_REQUEST)
@@ -163,14 +145,10 @@ class ContractTests(unittest.TestCase):
 
 
 class RequestTests(unittest.TestCase):
-    """What the client puts on the wire."""
-
     def client(self, recorder: Recorder) -> AdyentaClient:
-        """Build a client on a recorder."""
         return AdyentaClient("http://x/soap", "user<&>", "pa&ss", "Merchant", http=recorder.client())
 
     def test_format_amount(self) -> None:
-        """Minor units become major-unit decimal strings."""
         cases = {1: "0.01", 99: "0.99", 100: "1.00", 1050: "10.50", 12345678: "123456.78"}
 
         for minor, text in cases.items():
@@ -178,7 +156,6 @@ class RequestTests(unittest.TestCase):
                 self.assertEqual(format_amount(minor), text)
 
     def test_charge_request(self) -> None:
-        """Decimal amount, uppercase currency, SOAPAction, header credentials and merchant account."""
         recorder = soap_answer(200, CHARGED)
 
         self.client(recorder).charge(
@@ -197,7 +174,6 @@ class RequestTests(unittest.TestCase):
         self.assertNotIn("ignored", body)
 
     def test_values_cannot_inject_markup(self) -> None:
-        """A reference with XML in it is escaped, not interpreted."""
         recorder = soap_answer(200, CHARGED)
 
         self.client(recorder).charge(
@@ -209,7 +185,6 @@ class RequestTests(unittest.TestCase):
         self.assertIn("&lt;/pay:merchantReference&gt;", body)
 
     def test_refund_request(self) -> None:
-        """The refund names the original reference and always sends an amount."""
         recorder = soap_answer(200, "<pay:RefundTransactionResponse><pay:pspReference>9</pay:pspReference><pay:resultCode>REFUNDED</pay:resultCode></pay:RefundTransactionResponse>")
 
         result = self.client(recorder).refund(transaction_id="881628", amount_minor=300, currency="usd")
@@ -221,7 +196,6 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(result.refund_id, "9")
 
     def test_tokenize_request_pads_the_month(self) -> None:
-        """The month is two digits."""
         recorder = soap_answer(200, "<pay:CreateCardTokenResponse><pay:cardToken>ADYC-1-2-3</pay:cardToken></pay:CreateCardTokenResponse>")
 
         self.client(recorder).tokenize(card(exp_month=8))
@@ -229,7 +203,6 @@ class RequestTests(unittest.TestCase):
         self.assertIn("<pay:expiryMonth>08</pay:expiryMonth><pay:expiryYear>2029</pay:expiryYear>", recorder.last.read().decode())
 
     def test_secrets_stay_out_of_repr(self) -> None:
-        """Neither the password nor the user name shows in a repr."""
         text = repr(self.client(soap_answer(200, CHARGED)))
 
         self.assertNotIn("pa&ss", text)
@@ -237,15 +210,11 @@ class RequestTests(unittest.TestCase):
 
 
 class FailureMappingTests(unittest.TestCase):
-    """How odd answers and network failures are classified."""
-
     def run_charge(self, recorder: Recorder):
-        """Charge through a recorder."""
         client = AdyentaClient("http://x/soap", "u", "p", http=recorder.client())
         return client.charge(token="t", amount_minor=1, currency="EUR", reference="r", idempotency_key="k")
 
     def test_faults(self) -> None:
-        """Each fault code has its outcome. An unlisted one is unknown."""
         cases = {
             "[010] Authentication failure.": O.AUTH_ERROR,
             "[702] Request validation failed: nope": O.INVALID_REQUEST,
@@ -260,7 +229,6 @@ class FailureMappingTests(unittest.TestCase):
                 self.assertEqual(self.run_charge(soap_answer(500, fault(text))).outcome, outcome)
 
     def test_refusal_codes(self) -> None:
-        """Codes 51 and 05 are soft. 43 and anything unlisted are hard."""
         cases = {"51": O.SOFT_DECLINE, "05": O.SOFT_DECLINE, "43": O.HARD_DECLINE, "99": O.HARD_DECLINE, "": O.HARD_DECLINE}
 
         for code, outcome in cases.items():
@@ -271,7 +239,6 @@ class FailureMappingTests(unittest.TestCase):
                 self.assertEqual(result.transaction_id, "111")
 
     def test_unreadable_answers_are_judged_by_status(self) -> None:
-        """A non-SOAP answer says nothing about the charge, except for clear client errors."""
         cases = {
             200: O.UNKNOWN, 302: O.UNKNOWN, 400: O.INVALID_REQUEST, 401: O.AUTH_ERROR, 403: O.AUTH_ERROR,
             429: O.UNAVAILABLE, 500: O.UNKNOWN, 502: O.UNKNOWN, 503: O.UNKNOWN,
@@ -282,7 +249,6 @@ class FailureMappingTests(unittest.TestCase):
                 self.assertEqual(self.run_charge(text_answer(status, "<html>gateway</html>")).outcome, outcome)
 
     def test_a_charge_we_cannot_confirm_is_not_a_success(self) -> None:
-        """Authorised without a reference, or another element, is unknown."""
         bodies = [
             "<pay:AuthoriseAndCaptureResponse><pay:resultCode>AUTHORISED</pay:resultCode></pay:AuthoriseAndCaptureResponse>",
             "<pay:AuthoriseAndCaptureResponse><pay:pspReference>1</pay:pspReference><pay:resultCode>PENDING</pay:resultCode></pay:AuthoriseAndCaptureResponse>",
@@ -294,7 +260,6 @@ class FailureMappingTests(unittest.TestCase):
                 self.assertEqual(self.run_charge(soap_answer(200, body)).outcome, O.UNKNOWN)
 
     def test_dangerous_xml_in_an_answer_is_unknown(self) -> None:
-        """A DTD or entity bomb from the network is refused, not expanded."""
         bomb = (
             '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>'
             '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>&b;</soap:Body></soap:Envelope>'
@@ -304,7 +269,6 @@ class FailureMappingTests(unittest.TestCase):
         self.assertEqual(self.run_charge(text_answer(200, "")).outcome, O.UNKNOWN)
 
     def test_network_failures(self) -> None:
-        """Not connecting is safe to fail over. Anything after sending is unknown."""
         cases = {
             httpx.ConnectError("refused"): O.UNAVAILABLE,
             httpx.ConnectTimeout("slow"): O.UNAVAILABLE,
@@ -317,14 +281,12 @@ class FailureMappingTests(unittest.TestCase):
                 self.assertEqual(self.run_charge(Recorder(error)).outcome, outcome)
 
     def test_network_failures_in_every_call(self) -> None:
-        """Tokenize and refund report failures as results too."""
         client = AdyentaClient("http://x/soap", "u", "p", http=Recorder(httpx.ConnectError("refused")).client())
 
         self.assertEqual(client.tokenize(card()).outcome, O.UNAVAILABLE)
         self.assertEqual(client.refund(transaction_id="1", amount_minor=1, currency="EUR").outcome, O.UNAVAILABLE)
 
     def test_refund_answers(self) -> None:
-        """A refund needs ``REFUNDED`` and a reference. A fault maps like a charge fault."""
         client = lambda r: AdyentaClient("http://x/soap", "u", "p", http=r.client())
         no_ref = soap_answer(200, "<pay:RefundTransactionResponse><pay:resultCode>REFUNDED</pay:resultCode></pay:RefundTransactionResponse>")
         invalid = soap_answer(500, fault("[702] Request validation failed: refund is more than the remaining refundable amount"))
@@ -333,24 +295,19 @@ class FailureMappingTests(unittest.TestCase):
         self.assertEqual(client(invalid).refund(transaction_id="1", amount_minor=1, currency="EUR").outcome, O.INVALID_REQUEST)
 
     def test_token_without_a_token_is_unknown(self) -> None:
-        """A token answer with no token is not a success."""
         client = AdyentaClient("http://x/soap", "u", "p", http=soap_answer(200, "<pay:CreateCardTokenResponse/>").client())
 
         self.assertEqual(client.tokenize(card()).outcome, O.UNKNOWN)
 
 
 class ConfigTests(unittest.TestCase):
-    """``from_env``."""
-
     def test_from_env(self) -> None:
-        """The URL and merchant account have defaults. Credentials are required."""
         client = AdyentaClient.from_env({"ADYENTA_USERNAME": "u", "ADYENTA_PASSWORD": "p"})
         self.addCleanup(client.close)
 
         self.assertEqual(repr(client), "<AdyentaClient http://localhost:4002/soap/Payment/v12>")
 
     def test_missing_credentials(self) -> None:
-        """Without both there is no client, and the message names the setting."""
         for env, name in (({}, "ADYENTA_USERNAME"), ({"ADYENTA_USERNAME": "u"}, "ADYENTA_PASSWORD")):
             with self.subTest(env=env), self.assertRaisesRegex(ConfigurationError, name):
                 AdyentaClient.from_env(env)

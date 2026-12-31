@@ -45,11 +45,12 @@ class StripelyClient:
         """Create the client.
 
         Args:
-            base_url: The API root, for example ``http://localhost:4001/v1``.
-            api_key: The secret key, sent as ``Authorization: Bearer <key>``.
-            http: An HTTP client to use, for tests. By default a new one is made and
-                closed by :meth:`close`.
-            timeout: Timeouts of the client that is made when ``http`` is not given.
+            base_url (str): The API root, for example ``http://localhost:4001/v1``.
+            api_key (str): The secret key, sent as ``Authorization: Bearer <key>``.
+            http (httpx.Client | None): An HTTP client to use, for tests. By default a new one is
+                made and closed by :meth:`close`.
+            timeout (httpx.Timeout | float): Timeouts of the client that is made when ``http`` is
+                not given.
         """
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
@@ -63,11 +64,11 @@ class StripelyClient:
         """Build a client from ``STRIPELY_BASE_URL`` and ``STRIPELY_API_KEY``.
 
         Args:
-            environ: The variables to read. Defaults to ``os.environ``.
-            http: An HTTP client to use, for tests.
+            environ (Mapping[str, str] | None): The variables to read. Defaults to ``os.environ``.
+            http (httpx.Client | None): An HTTP client to use, for tests.
 
         Returns:
-            The client.
+            StripelyClient: The client.
 
         Raises:
             ConfigurationError: ``STRIPELY_API_KEY`` is not set.
@@ -103,11 +104,17 @@ class StripelyClient:
         """Create a ``tok_st_...`` token from card details.
 
         Args:
-            card: The card.
+            card (CardDetails): The card.
 
         Returns:
-            The token, or why there is none (for example ``INVALID_REQUEST`` for a
-            card that fails the Luhn check).
+            TokenResult: The token, or why there is none (for example ``INVALID_REQUEST`` for a card
+                that fails the Luhn check).
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> result = clients["stripely"].tokenize(CardDetails("4242424242424242", 8, 2029, "123"))
+            >>> result.outcome.value, result.last4
+            ('succeeded', '4242')
         """
         body = {
             "card": {
@@ -135,15 +142,24 @@ class StripelyClient:
         """Charge a token.
 
         Args:
-            token: A Stripely token. Tokens of other vendors are refused.
-            amount_minor: The amount in minor units, sent as is.
-            currency: ISO code in any case, sent in lowercase as Stripely wants.
-            reference: Atlas's reference for the payment.
-            idempotency_key: Sent as ``Idempotency-Key``. Reusing it returns the
-                original answer for 24 hours, so a retry cannot charge twice.
+            token (str): A Stripely token. Tokens of other vendors are refused.
+            amount_minor (int): The amount in minor units, sent as is.
+            currency (str): ISO code in any case, sent in lowercase as Stripely wants.
+            reference (str): Atlas's reference for the payment.
+            idempotency_key (str): Sent as ``Idempotency-Key``. Reusing it returns the original
+                answer for 24 hours, so a retry cannot charge twice.
 
         Returns:
-            The outcome. ``SUCCEEDED`` has the charge id. A decline has its code.
+            ChargeResult: The outcome. ``SUCCEEDED`` has the charge id. A decline has its code.
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> token = clients["stripely"].tokenize(CardDetails("4242424242424242", 8, 2029, "123")).token
+            >>> result = clients["stripely"].charge(
+            ...     token=token, amount_minor=1050, currency="USD", reference="BKG-1", idempotency_key="demo-1"
+            ... )
+            >>> result.outcome.value, result.succeeded
+            ('succeeded', True)
         """
         body = {
             "amount": amount_minor,
@@ -163,13 +179,25 @@ class StripelyClient:
         """Refund part or all of a charge.
 
         Args:
-            transaction_id: The Stripely charge id.
-            amount_minor: The amount to return, in minor units.
-            currency: Not used by Stripely, which refunds in the charge's currency.
+            transaction_id (str): The Stripely charge id.
+            amount_minor (int): The amount to return, in minor units.
+            currency (str): Not used by Stripely, which refunds in the charge's currency.
 
         Returns:
-            The outcome. There is no idempotency key, so an ``UNKNOWN`` refund must
-            not be sent again.
+            RefundResult: The outcome. There is no idempotency key, so an ``UNKNOWN`` refund must
+                not be sent again.
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> token = clients["stripely"].tokenize(CardDetails("4242424242424242", 8, 2029, "123")).token
+            >>> charge = clients["stripely"].charge(
+            ...     token=token, amount_minor=1050, currency="USD", reference="BKG-1", idempotency_key="demo-1"
+            ... )
+            >>> refund = clients["stripely"].refund(
+            ...     transaction_id=charge.transaction_id, amount_minor=400, currency="USD"
+            ... )
+            >>> refund.outcome.value
+            'succeeded'
         """
         del currency
 

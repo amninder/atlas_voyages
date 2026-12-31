@@ -19,7 +19,15 @@ from atlas_voyages.models.enums import PspHealthStatus, Region
 
 
 def latest_health(session: Session, psp_id: int) -> PspHealthCheck | None:
-    """Return the newest health check of a PSP, or ``None`` if it has none."""
+    """Return the newest health check of a PSP, or ``None`` if it has none.
+
+    Args:
+        session (Session): An open session.
+        psp_id (int): The PSP's id.
+
+    Returns:
+        PspHealthCheck | None: The newest check, or ``None`` if there is none.
+    """
     return session.scalar(
         sa.select(PspHealthCheck)
         .where(PspHealthCheck.psp_id == psp_id)
@@ -36,11 +44,11 @@ def is_healthy(ctx: Context, check: PspHealthCheck | None) -> bool:
     recovered PSP comes back without anyone resetting it.
 
     Args:
-        ctx: Provides the clock and the window.
-        check: The latest check, or ``None``.
+        ctx (Context): Provides the clock and the window.
+        check (PspHealthCheck | None): The latest check, or ``None``.
 
     Returns:
-        ``False`` only for a recent ``down`` check.
+        bool: ``False`` only for a recent ``down`` check.
     """
     if check is None or check.status is not PspHealthStatus.DOWN:
         return True
@@ -64,14 +72,27 @@ def eligible_psps(
     The order is ``priority`` (lower first), then id.
 
     Args:
-        session: The session to query with.
-        ctx: Provides the clock and the health window.
-        region: The payment's region.
-        currency: The payment's currency, uppercase.
-        payment_method_id: The card being charged.
+        session (Session): The session to query with.
+        ctx (Context): Provides the clock and the health window.
+        region (Region): The payment's region.
+        currency (str): The payment's currency, uppercase.
+        payment_method_id (int): The card being charged.
 
     Returns:
-        The qualifying PSPs.
+        list[Psp]: The qualifying PSPs.
+
+    Example:
+        >>> from atlas_voyages.core.psp.selection import eligible_psps
+        >>> from atlas_voyages.core.uow import unit_of_work
+        >>> from atlas_voyages.models.enums import Region
+        >>> with unit_of_work() as session:
+        ...     [p.code for p in eligible_psps(session, ctx, region=Region.US, currency="USD",
+        ...                                    payment_method_id=method_id)]
+        ['stripely', 'adyenta']
+        >>> with unit_of_work() as session:
+        ...     [p.code for p in eligible_psps(session, ctx, region=Region.US, currency="GBP",
+        ...                                    payment_method_id=method_id)]
+        ['stripely']
     """
     candidates = session.scalars(
         sa.select(Psp)

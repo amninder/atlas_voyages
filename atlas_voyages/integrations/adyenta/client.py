@@ -28,10 +28,10 @@ def format_amount(minor: int) -> str:
     """Write minor units as the decimal string Adyenta wants.
 
     Args:
-        minor: The amount in cents, 1 or more.
+        minor (int): The amount in cents, 1 or more.
 
     Returns:
-        For example ``1050`` becomes ``"10.50"``.
+        str: For example ``1050`` becomes ``"10.50"``.
     """
     return f"{minor // _MINOR_PER_MAJOR}.{minor % _MINOR_PER_MAJOR:02d}"
 
@@ -64,13 +64,14 @@ class AdyentaClient:
         """Create the client.
 
         Args:
-            url: The SOAP endpoint, for example ``http://localhost:4002/soap/Payment/v12``.
-            username: For the ``Security`` header.
-            password: For the ``Security`` header.
-            merchant_account: The ``merchantAccount`` sent with every request.
-            http: An HTTP client to use, for tests. By default a new one is made and
-                closed by :meth:`close`.
-            timeout: Timeouts of the client that is made when ``http`` is not given.
+            url (str): The SOAP endpoint, for example ``http://localhost:4002/soap/Payment/v12``.
+            username (str): For the ``Security`` header.
+            password (str): For the ``Security`` header.
+            merchant_account (str): The ``merchantAccount`` sent with every request.
+            http (httpx.Client | None): An HTTP client to use, for tests. By default a new one is
+                made and closed by :meth:`close`.
+            timeout (httpx.Timeout | float): Timeouts of the client that is made when ``http`` is
+                not given.
         """
         self._url = url
         self._username = username
@@ -89,11 +90,11 @@ class AdyentaClient:
         ``ADYENTA_MERCHANT_ACCOUNT`` (optional).
 
         Args:
-            environ: The variables to read. Defaults to ``os.environ``.
-            http: An HTTP client to use, for tests.
+            environ (Mapping[str, str] | None): The variables to read. Defaults to ``os.environ``.
+            http (httpx.Client | None): An HTTP client to use, for tests.
 
         Returns:
-            The client.
+            AdyentaClient: The client.
 
         Raises:
             ConfigurationError: The user name or the password is not set.
@@ -136,11 +137,17 @@ class AdyentaClient:
         """Create an ``ADYC-...`` token from card details.
 
         Args:
-            card: The card.
+            card (CardDetails): The card.
 
         Returns:
-            The token, or why there is none. Adyenta does not return brand or last4,
-            so they are worked out here from the number.
+            TokenResult: The token, or why there is none. Adyenta does not return brand or last4, so
+                they are worked out here from the number.
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> result = clients["adyenta"].tokenize(CardDetails("4242424242424242", 8, 2029, "123"))
+            >>> result.outcome.value, result.last4
+            ('succeeded', '4242')
         """
         fields = {
             "merchantAccount": self._merchant_account,
@@ -175,14 +182,23 @@ class AdyentaClient:
         """Charge a token.
 
         Args:
-            token: An Adyenta token. Tokens of other vendors are refused.
-            amount_minor: The amount in minor units, sent as a decimal string.
-            currency: ISO code in any case, sent in uppercase as Adyenta wants.
-            reference: Sent as ``merchantReference``.
-            idempotency_key: Ignored, because Adyenta has no idempotency.
+            token (str): An Adyenta token. Tokens of other vendors are refused.
+            amount_minor (int): The amount in minor units, sent as a decimal string.
+            currency (str): ISO code in any case, sent in uppercase as Adyenta wants.
+            reference (str): Sent as ``merchantReference``.
+            idempotency_key (str): Ignored, because Adyenta has no idempotency.
 
         Returns:
-            The outcome. A refusal still has the vendor's ``pspReference``.
+            ChargeResult: The outcome. A refusal still has the vendor's ``pspReference``.
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> token = clients["adyenta"].tokenize(CardDetails("4242424242424242", 8, 2029, "123")).token
+            >>> result = clients["adyenta"].charge(
+            ...     token=token, amount_minor=1050, currency="USD", reference="BKG-1", idempotency_key="demo-1"
+            ... )
+            >>> result.outcome.value, result.succeeded
+            ('succeeded', True)
         """
         del idempotency_key
         fields = {
@@ -203,12 +219,24 @@ class AdyentaClient:
         """Refund part or all of a charge.
 
         Args:
-            transaction_id: The ``pspReference`` of the charge.
-            amount_minor: The amount to return. Adyenta needs it even for a full refund.
-            currency: ISO code in any case. It must match the charge.
+            transaction_id (str): The ``pspReference`` of the charge.
+            amount_minor (int): The amount to return. Adyenta needs it even for a full refund.
+            currency (str): ISO code in any case. It must match the charge.
 
         Returns:
-            The outcome, with the refund's own new ``pspReference``.
+            RefundResult: The outcome, with the refund's own new ``pspReference``.
+
+        Example:
+            >>> from atlas_voyages.integrations import CardDetails
+            >>> token = clients["adyenta"].tokenize(CardDetails("4242424242424242", 8, 2029, "123")).token
+            >>> charge = clients["adyenta"].charge(
+            ...     token=token, amount_minor=1050, currency="USD", reference="BKG-1", idempotency_key="demo-1"
+            ... )
+            >>> refund = clients["adyenta"].refund(
+            ...     transaction_id=charge.transaction_id, amount_minor=400, currency="USD"
+            ... )
+            >>> refund.outcome.value
+            'succeeded'
         """
         fields = {
             "merchantAccount": self._merchant_account,

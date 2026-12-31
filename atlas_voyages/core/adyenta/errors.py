@@ -27,8 +27,8 @@ class AdyentaFault(Exception):
         """Store the code and message.
 
         Args:
-            code: Adyenta fault code.
-            message: Human-readable text.
+            code (str): Adyenta fault code.
+            message (str): Human-readable text.
         """
         super().__init__(f"[{code}] {message}")
         self.code = code
@@ -36,7 +36,16 @@ class AdyentaFault(Exception):
 
     @property
     def faultstring(self) -> str:
-        """Return the ``faultstring`` text: ``[<code>] <message>``."""
+        """Return the ``faultstring`` text: ``[<code>] <message>``.
+
+        Returns:
+            str: The text that goes into the SOAP fault, such as ``[702] message``.
+
+        Example:
+            >>> from atlas_voyages.core.adyenta.errors import ValidationFault
+            >>> ValidationFault("amount is missing.").faultstring
+            '[702] Request validation failed: amount is missing.'
+        """
         return f"[{self.code}] {self.message}"
 
 
@@ -47,7 +56,7 @@ class AuthenticationFault(AdyentaFault):
         """Build the fault.
 
         Args:
-            message: Text after the code.
+            message (str): Text after the code.
         """
         super().__init__(AUTH_FAILURE, message)
 
@@ -59,7 +68,7 @@ class ValidationFault(AdyentaFault):
         """Build the fault.
 
         Args:
-            message: Text after the code, such as what was wrong with the request.
+            message (str): Text after the code, such as what was wrong with the request.
         """
         super().__init__(VALIDATION_FAILURE, f"Request validation failed: {message}")
 

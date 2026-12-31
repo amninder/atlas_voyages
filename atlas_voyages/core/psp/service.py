@@ -21,11 +21,18 @@ def list_psps(ctx: Context) -> list[dict[str, t.Any]]:
     a connection failure marks a PSP ``down`` for ``health_window_seconds``.
 
     Args:
-        ctx: Provides the clients, the clock and the health window.
+        ctx (Context): Provides the clients, the clock and the health window.
 
     Returns:
         One dict per PSP, by priority: ``code``, ``name``, ``enabled``, ``priority``,
-        ``currencies``, ``regions``, ``available`` and ``health``.
+            ``currencies``, ``regions``, ``available`` and ``health``.
+
+    Example:
+        >>> from atlas_voyages.core.psp.service import list_psps
+        >>> [(p["code"], p["priority"], p["available"]) for p in list_psps(ctx)]
+        [('stripely', 10, True), ('adyenta', 20, True)]
+        >>> list_psps(ctx)[0]["currencies"]
+        ['GBP', 'USD']
     """
     with unit_of_work() as session:
         result = []

@@ -30,14 +30,14 @@ class PreparedCard:
     """A card that passed the checks, ready to store. It holds no plain card number.
 
     Attributes:
-        brand: Detected brand, or ``"unknown"``.
-        last4: Last four digits.
-        exp_month: Expiry month.
-        exp_year: Expiry year.
-        fingerprint: Keyed duplicate-card detector.
-        behavior: What a charge with this card does.
-        ciphertext: The encrypted card number.
-        nonce: The AES-GCM nonce of ``ciphertext``.
+        brand (str): Detected brand, or ``"unknown"``.
+        last4 (str): Last four digits.
+        exp_month (int): Expiry month.
+        exp_year (int): Expiry year.
+        fingerprint (str): Keyed duplicate-card detector.
+        behavior (CardBehavior): What a charge with this card does.
+        ciphertext (bytes): The encrypted card number.
+        nonce (bytes): The AES-GCM nonce of ``ciphertext``.
     """
 
     brand: str
@@ -64,22 +64,22 @@ def prepare_card(
     """Check a card and protect its number.
 
     Args:
-        number: The card number, with or without spaces or dashes.
-        exp_month: Expiry month, 1 to 12.
-        exp_year: Expiry year, four digits.
-        cvc: The security code. Only checked for presence.
-        now: The current Unix time, used for the expiry check.
-        encryption_key: AES-256 key for the stored number.
-        fingerprint_secret: HMAC secret for the fingerprint.
-        token_id: The id of the token being made. It is the associated data of the
-            encryption, so the ciphertext only works for that token.
+        number (str): The card number, with or without spaces or dashes.
+        exp_month (int): Expiry month, 1 to 12.
+        exp_year (int): Expiry year, four digits.
+        cvc (str): The security code. Only checked for presence.
+        now (int): The current Unix time, used for the expiry check.
+        encryption_key (bytes): AES-256 key for the stored number.
+        fingerprint_secret (bytes): HMAC secret for the fingerprint.
+        token_id (str): The id of the token being made. It is the associated data of the encryption,
+            so the ciphertext only works for that token.
 
     Returns:
-        The prepared card.
+        PreparedCard: The prepared card.
 
     Raises:
-        InvalidCardError: The number is malformed or fails Luhn (test cards are
-            exempt), the code is empty, the month is out of range or the card expired.
+        InvalidCardError: The number is malformed or fails Luhn (test cards are exempt), the code is
+            empty, the month is out of range or the card expired.
     """
     pan = normalize_pan(number)
 

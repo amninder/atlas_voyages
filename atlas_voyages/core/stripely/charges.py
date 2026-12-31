@@ -50,10 +50,10 @@ def charge_body(charge: StripelyCharge) -> dict[str, t.Any]:
     """Return the ``Charge`` object for a stored charge.
 
     Args:
-        charge: The charge row.
+        charge (StripelyCharge): The charge row.
 
     Returns:
-        The JSON body of the contract's ``Charge`` schema.
+        dict[str, Any]: The JSON body of the contract's ``Charge`` schema.
     """
     return {
         "id": charge.id,
@@ -79,21 +79,31 @@ def create_charge(
     """Charge a Stripely token.
 
     Args:
-        ctx: Provides the clock and the sleep used by the ``hang`` card.
-        amount: Minor units, at least 1.
-        currency: Lowercase ISO 4217, ``usd`` or ``gbp``.
-        source: A ``tok_st_...`` token from :func:`~.tokens.create_token`.
-        reference: The caller's reference, for example a booking reference.
-        idempotency_key: Optional replay key.
+        ctx (Context): Provides the clock and the sleep used by the ``hang`` card.
+        amount (int): Minor units, at least 1.
+        currency (str): Lowercase ISO 4217, ``usd`` or ``gbp``.
+        source (str): A ``tok_st_...`` token from :func:`~.tokens.create_token`.
+        reference (str): The caller's reference, for example a booking reference.
+        idempotency_key (str | None): Optional replay key.
 
     Returns:
-        ``Reply(201, charge)`` on success, ``Reply(402, error)`` on a decline, or the
-        stored reply when the key was already used in the last 24 hours.
+        Reply: ``Reply(201, charge)`` on success, ``Reply(402, error)`` on a decline, or the stored
+            reply when the key was already used in the last 24 hours.
 
     Raises:
-        InvalidRequestError: Unsupported currency, bad amount, or an unknown or
-            non-Stripely token.
+        InvalidRequestError: Unsupported currency, bad amount, or an unknown or non-Stripely token.
         ApiError: The card simulates a processor failure.
+
+    Example:
+        >>> from atlas_voyages.core.stripely.charges import create_charge
+        >>> from atlas_voyages.core.stripely.tokens import create_token
+        >>> token = create_token(stripely_ctx, number="4242424242424242", exp_month=8, exp_year=2029, cvc="123")
+        >>> reply = create_charge(
+        ...     stripely_ctx, amount=1050, currency="usd", source=token["id"], reference="BKG-1",
+        ...     idempotency_key="demo-1",
+        ... )
+        >>> reply.status_code, reply.body["status"]
+        (201, 'succeeded')
     """
     now = int(ctx.now())
 
@@ -142,14 +152,22 @@ def get_charge(ctx: Context, charge_id: str) -> dict[str, t.Any]:
     """Retrieve a charge.
 
     Args:
-        ctx: Unused here, kept so every service takes the context first.
-        charge_id: A ``ch_...`` id.
+        ctx (Context): Unused here, kept so every service takes the context first.
+        charge_id (str): A ``ch_...`` id.
 
     Returns:
-        The ``Charge`` object.
+        dict[str, Any]: The ``Charge`` object.
 
     Raises:
         NotFoundError: There is no such charge.
+
+    Example:
+        >>> from atlas_voyages.core.stripely.charges import create_charge, get_charge
+        >>> from atlas_voyages.core.stripely.tokens import create_token
+        >>> token = create_token(stripely_ctx, number="4242424242424242", exp_month=8, exp_year=2029, cvc="123")
+        >>> reply = create_charge(stripely_ctx, amount=1050, currency="usd", source=token["id"], reference="B")
+        >>> get_charge(stripely_ctx, reply.body["id"])["amount"]
+        1050
     """
     with unit_of_work() as session:
         charge = session.get(StripelyCharge, charge_id)

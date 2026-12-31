@@ -17,7 +17,18 @@ def unit_of_work() -> cabc.Iterator[Session]:
     connection leaks between requests.
 
     Yields:
-        The thread-local session.
+        Iterator[Session]: Yields the session. It is committed on a clean exit.
+
+    Raises:
+        BaseException: Anything raised in the block is re-raised after a rollback.
+
+    Example:
+        >>> import sqlalchemy as sa
+        >>> from atlas_voyages.core.uow import unit_of_work
+        >>> from atlas_voyages.models import Psp
+        >>> with unit_of_work() as session:
+        ...     session.scalar(sa.select(sa.func.count()).select_from(Psp))
+        2
     """
     try:
         yield db_session()

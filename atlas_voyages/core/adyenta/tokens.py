@@ -30,17 +30,23 @@ def create_card_token(
     """Tokenize a card.
 
     Args:
-        ctx: Provides the clock, the encryption key and the fingerprint secret.
-        merchant_account: The ``merchantAccount`` element. Only checked for presence.
-        card: The ``card`` element as a dict: ``number``, ``expiryMonth``,
+        ctx (Context): Provides the clock, the encryption key and the fingerprint secret.
+        merchant_account (str): The ``merchantAccount`` element. Only checked for presence.
+        card (dict[str, object]): The ``card`` element as a dict: ``number``, ``expiryMonth``,
             ``expiryYear`` and ``cvc``.
 
     Returns:
-        ``{"cardToken": "ADYC-..."}``.
+        dict[str, str]: ``{"cardToken": "ADYC-..."}``.
 
     Raises:
         ValidationFault: A field is missing, or the card fails the checks of
             :func:`~atlas_voyages.core.sandbox.cards.prepare_card`.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.tokens import create_card_token
+        >>> card_fields = {"number": "4242424242424242", "expiryMonth": "8", "expiryYear": "2029", "cvc": "123"}
+        >>> create_card_token(adyenta_ctx, merchant_account="AtlasVoyages", card=card_fields)["cardToken"][:5]
+        'ADYC-'
     """
     if not merchant_account:
         raise ValidationFault("merchantAccount is required.")

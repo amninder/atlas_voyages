@@ -24,12 +24,12 @@ def payment_method_view(method: PaymentMethod, psps: dict[str, str]) -> dict[str
     """Describe a saved card.
 
     Args:
-        method: The card.
-        psps: Vendor code to what happened when it was tokenized there.
+        method (PaymentMethod): The card.
+        psps (dict[str, str]): Vendor code to what happened when it was tokenized there.
 
     Returns:
-        ``id``, ``brand``, ``last4``, ``exp_month``, ``exp_year``, ``created_at`` and
-        ``psps``.
+        dict[str, Any]: ``id``, ``brand``, ``last4``, ``exp_month``, ``exp_year``, ``created_at``
+            and ``psps``.
     """
     return {
         "id": method.id,
@@ -43,7 +43,14 @@ def payment_method_view(method: PaymentMethod, psps: dict[str, str]) -> dict[str
 
 
 def attempt_view(attempt: PaymentAttempt) -> dict[str, t.Any]:
-    """Describe one try at one PSP."""
+    """Describe one try at one PSP.
+
+    Args:
+        attempt (PaymentAttempt): The attempt to show.
+
+    Returns:
+        dict[str, Any]: The attempt as a JSON-ready dict.
+    """
     return {
         "sequence": attempt.sequence,
         "psp": attempt.psp.code if attempt.psp else None,
@@ -57,7 +64,14 @@ def attempt_view(attempt: PaymentAttempt) -> dict[str, t.Any]:
 
 
 def refund_view(refund: Refund) -> dict[str, t.Any]:
-    """Describe a refund."""
+    """Describe a refund.
+
+    Args:
+        refund (Refund): The refund to show.
+
+    Returns:
+        dict[str, Any]: The refund as a JSON-ready dict.
+    """
     attempt = refund.attempt
     return {
         "id": refund.id,
@@ -79,11 +93,11 @@ def payment_view(payment: Payment) -> dict[str, t.Any]:
     left to refund, with refunds in flight or unknown held back.
 
     Args:
-        payment: The payment, with a live session behind it.
+        payment (Payment): The payment, with a live session behind it.
 
     Returns:
-        The payment's fields, ``attempts``, ``refunds``, ``refunded_minor`` and
-        ``refundable_minor``.
+        dict[str, Any]: The payment's fields, ``attempts``, ``refunds``, ``refunded_minor`` and
+            ``refundable_minor``.
     """
     refunds = sorted(
         (r for attempt in payment.attempts for r in attempt.refunds), key=lambda r: r.id

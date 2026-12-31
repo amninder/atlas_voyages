@@ -17,13 +17,13 @@ def post_charge(session: Session, *, payment: Payment, attempt: PaymentAttempt, 
     """Record money taken by a successful attempt, as a positive entry.
 
     Args:
-        session: The session of the transaction that marks the attempt successful.
-        payment: The payment.
-        attempt: The attempt that succeeded.
-        psp: The PSP that took the money.
+        session (Session): The session of the transaction that marks the attempt successful.
+        payment (Payment): The payment.
+        attempt (PaymentAttempt): The attempt that succeeded.
+        psp (Psp): The PSP that took the money.
 
     Returns:
-        The new entry, added to the session.
+        LedgerEntry: The new entry, added to the session.
     """
     entry = LedgerEntry(
         entry_type=LedgerEntryType.CHARGE,
@@ -44,14 +44,14 @@ def post_refund(
     """Record money returned by a successful refund, as a negative entry.
 
     Args:
-        session: The session of the transaction that marks the refund successful.
-        payment: The payment.
-        attempt: The attempt that was charged.
-        refund: The refund that succeeded.
-        psp: The PSP that returned the money.
+        session (Session): The session of the transaction that marks the refund successful.
+        payment (Payment): The payment.
+        attempt (PaymentAttempt): The attempt that was charged.
+        refund (Refund): The refund that succeeded.
+        psp (Psp): The PSP that returned the money.
 
     Returns:
-        The new entry, added to the session.
+        LedgerEntry: The new entry, added to the session.
     """
     entry = LedgerEntry(
         entry_type=LedgerEntryType.REFUND,

@@ -38,7 +38,14 @@ _REPLAY = "201 when the request was carried out, 200 when its Idempotency-Key ha
 
 @router.get("/psps", response_model=list[PspOut], responses=_ERRORS, tags=["psps"], summary="List PSPs and their availability")
 def list_psps(ctx: ContextDep) -> list[dict[str, Any]]:
-    """Show every PSP: what it serves, whether it is enabled and whether it is available now."""
+    """Show every PSP: what it serves, whether it is enabled and whether it is available now.
+
+    Args:
+        ctx (Context): The gateway context.
+
+    Returns:
+        list[dict[str, Any]]: One entry per PSP, as in ``PspOut``.
+    """
     return psps.list_psps(ctx)
 
 
@@ -51,7 +58,19 @@ def list_psps(ctx: ContextDep) -> list[dict[str, Any]]:
     summary="Save a card as one token per PSP",
 )
 def create_payment_method(body: PaymentMethodIn, ctx: ContextDep) -> dict[str, Any]:
-    """Tokenize a card at every enabled PSP. The card number and code are not stored."""
+    """Tokenize a card at every enabled PSP. The card number and code are not stored.
+
+    Args:
+        body (PaymentMethodIn): The card to save.
+        ctx (Context): The gateway context.
+
+    Returns:
+        dict[str, Any]: The saved card and what each PSP answered, as in ``PaymentMethodOut``.
+
+    Raises:
+        CardRejected: Every PSP says the card is invalid.
+        UpstreamUnavailable: No PSP could tokenize the card.
+    """
     card = body.card
     return payment_methods.create_payment_method(
         ctx,
@@ -77,7 +96,22 @@ def create_payment_method(body: PaymentMethodIn, ctx: ContextDep) -> dict[str, A
 def create_payment(
     body: PaymentIn, ctx: ContextDep, response: Response, idempotency_key: IdempotencyKey
 ) -> dict[str, Any]:
-    """Create a payment and run it to its end."""
+    """Create a payment and run it to its end.
+
+    Args:
+        body (PaymentIn): What to charge and how.
+        ctx (Context): The gateway context.
+        response (Response): Used to set the status code: 201 when new, 200 for a repeat.
+        idempotency_key (str): The caller's key from the ``Idempotency-Key`` header.
+
+    Returns:
+        dict[str, Any]: The payment and its attempts, as in ``PaymentOut``.
+
+    Raises:
+        IdempotencyConflict: The key was used for a different request.
+        NoEligiblePsp: No PSP can take this payment.
+        PspUnavailable: The named PSP is down and fallback is not allowed.
+    """
     view, created = payments.create_payment(
         ctx,
         payments.PaymentRequest(
@@ -104,7 +138,18 @@ def create_payment(
     summary="Retrieve a payment",
 )
 def get_payment(payment_id: int, ctx: ContextDep) -> dict[str, Any]:
-    """Return a payment with its attempts and refunds."""
+    """Return a payment with its attempts and refunds.
+
+    Args:
+        payment_id (int): The payment's id.
+        ctx (Context): The gateway context.
+
+    Returns:
+        dict[str, Any]: The payment with its attempts and refunds.
+
+    Raises:
+        NotFound: There is no such payment.
+    """
     return payments.get_payment(ctx, payment_id)
 
 
@@ -124,7 +169,24 @@ def get_payment(payment_id: int, ctx: ContextDep) -> dict[str, Any]:
 def create_refund(
     payment_id: int, body: RefundIn, ctx: ContextDep, response: Response, idempotency_key: IdempotencyKey
 ) -> dict[str, Any]:
-    """Refund a payment that succeeded."""
+    """Refund a payment that succeeded.
+
+    Args:
+        payment_id (int): The payment to refund.
+        body (RefundIn): The amount and optional reason.
+        ctx (Context): The gateway context.
+        response (Response): Used to set the status code: 201 when new, 200 for a repeat.
+        idempotency_key (str): The caller's key from the ``Idempotency-Key`` header.
+
+    Returns:
+        dict[str, Any]: The refund, as in ``RefundOut``.
+
+    Raises:
+        NotFound: There is no such payment.
+        NotRefundable: The payment has not succeeded or is fully refunded.
+        RefundTooLarge: The amount is more than what is left.
+        IdempotencyConflict: The key was used for a different refund.
+    """
     view, created = refunds.create_refund(
         ctx,
         refunds.RefundRequest(
@@ -153,5 +215,17 @@ def net_report(
     from_: Annotated[dt.date | None, Query(alias="from")] = None,
     to: dt.date | None = None,
 ) -> dict[str, Any]:
-    """Return net money per currency and per PSP."""
+    """Return net money per currency and per PSP.
+
+    Args:
+        ctx (Context): The gateway context.
+        from_ (datetime.date | None): First day, UTC. Defaults to today.
+        to (datetime.date | None): Last day, included. Defaults to ``from``.
+
+    Returns:
+        dict[str, Any]: Totals per currency and per PSP, as in ``NetReportOut``.
+
+    Raises:
+        InvalidRequest: ``to`` is before ``from`` or the range is over 366 days.
+    """
     return reports.net_report(ctx, from_, to)

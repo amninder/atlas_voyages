@@ -12,9 +12,14 @@ def new_id(prefix: str) -> str:
     """Return ``prefix`` followed by ``ID_RANDOM_LENGTH`` random letters and digits.
 
     Args:
-        prefix: The id prefix, for example ``TOKEN_PREFIX``.
+        prefix (str): The id prefix, for example ``TOKEN_PREFIX``.
 
     Returns:
-        A new id. It comes from ``secrets``, so it cannot be guessed.
+        str: A new id. It comes from ``secrets``, so it cannot be guessed.
+
+    Example:
+        >>> from atlas_voyages.core.stripely.ids import new_id
+        >>> new_id("ch_").startswith("ch_")
+        True
     """
     return prefix + "".join(secrets.choice(_ALPHABET) for _ in range(ID_RANDOM_LENGTH))

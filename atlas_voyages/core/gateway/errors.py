@@ -21,13 +21,23 @@ class GatewayError(Exception):
         """Store the message.
 
         Args:
-            message: Human-readable text.
+            message (str): Human-readable text.
         """
         super().__init__(message)
         self.message = message
 
     def body(self) -> dict[str, t.Any]:
-        """Return the JSON body of the error."""
+        """Return the JSON body of the error.
+
+        Returns:
+            dict[str, Any]: ``{"error": {"code": ..., "message": ...}}``.
+
+        Example:
+            >>> from atlas_voyages.core.gateway.errors import NotFound
+            >>> error = NotFound("There is no payment 7.")
+            >>> error.status_code, error.body()
+            (404, {'error': {'code': 'not_found', 'message': 'There is no payment 7.'}})
+        """
         return {"error": {"code": self.code, "message": self.message}}
 
 

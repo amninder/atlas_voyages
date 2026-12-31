@@ -25,16 +25,16 @@ def create_refund(
     refunds what has not been refunded yet.
 
     Args:
-        ctx: Provides the clock.
-        charge_id: The ``ch_...`` id to refund.
-        amount: Minor units, at least 1, or ``None`` for the whole remainder.
+        ctx (Context): Provides the clock.
+        charge_id (str): The ``ch_...`` id to refund.
+        amount (int | None): Minor units, at least 1, or ``None`` for the whole remainder.
 
     Returns:
-        The ``Refund`` object.
+        dict[str, Any]: The ``Refund`` object.
 
     Raises:
-        InvalidRequestError: The charge does not exist, the amount is not positive,
-            nothing is left to refund, or the amount is more than what is left.
+        InvalidRequestError: The charge does not exist, the amount is not positive, nothing is left
+            to refund, or the amount is more than what is left.
     """
     with unit_of_work() as session:
         charge = session.scalar(

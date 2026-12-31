@@ -24,16 +24,40 @@ def net_report(ctx: Context, start: dt.date | None = None, end: dt.date | None =
     vendor fees. Currencies are never added together.
 
     Args:
-        ctx: Provides the clock.
-        start: First day. Defaults to today.
-        end: Last day. Defaults to ``start``.
+        ctx (Context): Provides the clock.
+        start (datetime.date | None): First day. Defaults to today.
+        end (datetime.date | None): Last day. Defaults to ``start``.
 
     Returns:
-        ``from``, ``to``, ``totals`` (per currency), ``by_psp`` (per PSP and currency)
-        and ``unsettled``: money whose outcome is not in the ledger yet.
+        dict[str, Any]: ``from``, ``to``, ``totals`` (per currency), ``by_psp`` (per PSP and
+            currency) and ``unsettled``: money whose outcome is not in the ledger yet.
 
     Raises:
         InvalidRequest: ``end`` is before ``start`` or the range is over 366 days.
+
+    Example:
+        >>> from atlas_voyages.core.payments.service import PaymentRequest, create_payment
+        >>> from atlas_voyages.models.enums import Region
+        >>> request = PaymentRequest(
+        ...     idempotency_key="bkg-1",
+        ...     payment_method_id=method_id,
+        ...     amount_minor=1050,
+        ...     currency="USD",
+        ...     region=Region.US,
+        ...     merchant_reference="BKG-1",
+        ... )
+        >>> payment, _ = create_payment(ctx, request)
+        >>> from atlas_voyages.core.refunds.service import RefundRequest, create_refund
+        >>> _ = create_refund(ctx, RefundRequest(payment["id"], "refund-1", 400))
+        >>> from atlas_voyages.core.reports.service import net_report
+        >>> report = net_report(ctx)
+        >>> usd = report["totals"][0]
+        >>> usd["currency"], usd["charges_minor"], usd["refunds_minor"], usd["net_minor"]
+        ('USD', 1050, 400, 650)
+        >>> [(line["psp"], line["net_minor"]) for line in report["by_psp"]]
+        [('stripely', 650)]
+        >>> report["unsettled"]["payments_needing_reconciliation"]
+        []
     """
     start = start or ctx.now().date()
     end = end or start
@@ -107,6 +131,16 @@ def _unsettled(session: Any, low: dt.datetime, high: dt.datetime) -> dict[str, l
     """Payments and refunds created in the range whose money state is unresolved."""
 
     def group(model: Any, status_column: Any, status: Any) -> list[dict[str, Any]]:
+        """Count one kind of unsettled row per currency.
+
+        Args:
+            model (Any): The table to count.
+            status_column (Any): Its status column.
+            status (Any): The status that means unsettled.
+
+        Returns:
+            list[dict[str, Any]]: Count and amount per currency.
+        """
         rows = session.execute(
             sa.select(model.currency, sa.func.count(), sa.func.sum(model.amount_minor))
             .where(status_column == status, model.created_at >= low, model.created_at < high)

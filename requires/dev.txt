@@ -6,3 +6,5 @@ pytest-cov>=5.0
 respx>=0.21
 factory_boy>=3.3
 ruff
+sphinx>=7.2
+sphinx-rtd-theme>=2.0

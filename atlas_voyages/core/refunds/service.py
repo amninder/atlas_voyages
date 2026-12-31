@@ -52,10 +52,10 @@ class RefundRequest:
     """A request to return money.
 
     Attributes:
-        payment_id: The payment to refund.
-        idempotency_key: The caller's key. A repeat returns the first refund.
-        amount_minor: How much to return. Always explicit, above zero.
-        reason: Free text for the record.
+        payment_id (int): The payment to refund.
+        idempotency_key (str): The caller's key. A repeat returns the first refund.
+        amount_minor (int): How much to return. Always explicit, above zero.
+        reason (str | None): Free text for the record.
     """
 
     payment_id: int
@@ -79,13 +79,13 @@ def create_refund(ctx: Context, request: RefundRequest) -> tuple[dict[str, t.Any
     """Refund part or all of a successful payment.
 
     Args:
-        ctx: Provides the PSP clients.
-        request: What to refund.
+        ctx (Context): Provides the PSP clients.
+        request (RefundRequest): What to refund.
 
     Returns:
-        ``(refund, created)``. ``created`` is false when the key was seen before: the
-        stored refund is returned and nothing is sent to the PSP, not even after an
-        ``unknown`` answer. The refund's ``status`` says how it ended.
+        tuple[dict[str, Any], bool]: ``(refund, created)``. ``created`` is false when the key was
+            seen before: the stored refund is returned and nothing is sent to the PSP, not even
+            after an ``unknown`` answer. The refund's ``status`` says how it ended.
 
     Raises:
         InvalidRequest: The amount is not above zero.
@@ -93,6 +93,34 @@ def create_refund(ctx: Context, request: RefundRequest) -> tuple[dict[str, t.Any
         IdempotencyConflict: The key was used for a different refund.
         NotRefundable: The payment was not charged successfully.
         RefundTooLarge: The amount is more than what is left to refund.
+
+    Example:
+        >>> from atlas_voyages.core.payments.service import PaymentRequest, create_payment
+        >>> from atlas_voyages.models.enums import Region
+        >>> request = PaymentRequest(
+        ...     idempotency_key="bkg-1",
+        ...     payment_method_id=method_id,
+        ...     amount_minor=1050,
+        ...     currency="USD",
+        ...     region=Region.US,
+        ...     merchant_reference="BKG-1",
+        ... )
+        >>> payment, _ = create_payment(ctx, request)
+        >>> from atlas_voyages.core.refunds.service import RefundRequest, create_refund
+        >>> refund, created = create_refund(ctx, RefundRequest(payment["id"], "refund-1", 400))
+        >>> refund["status"], refund["amount_minor"], created
+        ('succeeded', 400, True)
+        >>> from atlas_voyages.core.payments.service import get_payment
+        >>> view = get_payment(ctx, payment["id"])
+        >>> view["status"], view["refunded_minor"], view["refundable_minor"]
+        ('partially_refunded', 400, 650)
+
+        More than what is left is refused, and nothing is sent to the PSP:
+
+        >>> create_refund(ctx, RefundRequest(payment["id"], "refund-2", 700))
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.gateway.errors.RefundTooLarge: ...
     """
     if request.amount_minor < 1:
         raise InvalidRequest("The refund amount must be above zero.")

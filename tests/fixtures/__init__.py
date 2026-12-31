@@ -1,9 +1,3 @@
-"""factory_boy fixtures, one module per ``atlas_voyages.models`` module.
-
-Import them from here: ``from tests.fixtures import PaymentFactory``. They save through
-``db_session``, so set up a database first (see ``tests/models/support.py``).
-"""
-
 from .adyenta import AdyentaTokenFactory, AdyentaTransactionFactory
 from .ledger import LedgerEntryFactory
 from .payment import PaymentAttemptFactory, PaymentFactory

@@ -22,6 +22,19 @@ class StripelyToken(Model):
 
     ``behavior`` is decided from the card number when the token is created, so a
     charge never has to decrypt the number.
+
+    Attributes:
+        id (str): The token id, starting with ``tok_``.
+        brand (str): Card brand, such as ``visa``.
+        last4 (str): Last four digits of the card.
+        exp_month (int): Card expiry month, 1 to 12.
+        exp_year (int): Card expiry year, four digits.
+        fingerprint (str): A hash that identifies the card number without revealing it.
+        behavior (CardBehavior): What the sandbox does for this card.
+        pan_ciphertext (bytes): The card number, encrypted with AES-256-GCM.
+        pan_nonce (bytes): The nonce used to encrypt the card number.
+        created (int): Creation time as a Unix timestamp.
+        charges (list[StripelyCharge]): The charges made with this token.
     """
 
     __bind_key__ = STRIPELY_BIND_KEY
@@ -43,7 +56,19 @@ class StripelyToken(Model):
 
 
 class StripelyCharge(Model):
-    """A successful charge. A token that was charged cannot be deleted (RESTRICT)."""
+    """A successful charge. A token that was charged cannot be deleted (RESTRICT).
+
+    Attributes:
+        id (str): The charge id, starting with ``ch_``.
+        source (str): The card the charge was made with.
+        amount (int): Amount in minor units.
+        currency (str): ISO 4217 currency code.
+        reference (str): A reference.
+        status (str): ``succeeded`` or ``failed``.
+        created (int): Creation time as a Unix timestamp.
+        token (StripelyToken): The PSP's token for the card.
+        refunds (list[StripelyRefund]): The refunds.
+    """
 
     __bind_key__ = STRIPELY_BIND_KEY
 
@@ -64,7 +89,16 @@ class StripelyCharge(Model):
 
 
 class StripelyRefund(Model):
-    """A refund of a charge. It is owned by the charge and goes with it (CASCADE)."""
+    """A refund of a charge. It is owned by the charge and goes with it (CASCADE).
+
+    Attributes:
+        id (str): The refund id, starting with ``re_``.
+        charge_id (str): Id of the charge.
+        amount (int): Amount in minor units.
+        status (str): ``succeeded`` or ``failed``.
+        created (int): Creation time as a Unix timestamp.
+        charge (StripelyCharge): The charge the refund belongs to.
+    """
 
     __bind_key__ = STRIPELY_BIND_KEY
 
@@ -83,6 +117,13 @@ class StripelyIdempotencyKey(Model):
     """The stored answer for an ``Idempotency-Key``, replayed for 24 hours.
 
     ``charge_id`` is set to NULL if the charge is deleted, so the answer survives.
+
+    Attributes:
+        key (str): The idempotency key.
+        status_code (int): HTTP status code.
+        response (dict[str, Any]): The vendor's answer.
+        charge_id (str | None): Id of the charge.
+        created (int): Creation time as a Unix timestamp.
     """
 
     __bind_key__ = STRIPELY_BIND_KEY

@@ -20,7 +20,12 @@ def generate_key() -> bytes:
     """Return a new random AES-256 key.
 
     Returns:
-        ``KEY_SIZE_BYTES`` random bytes from ``os.urandom``.
+        bytes: ``KEY_SIZE_BYTES`` random bytes from ``os.urandom``.
+
+    Example:
+        >>> from atlas_voyages.utils.crypto import generate_key
+        >>> len(generate_key())
+        32
     """
     return os.urandom(KEY_SIZE_BYTES)
 
@@ -39,15 +44,22 @@ def encrypt(key: bytes, plaintext: bytes, aad: bytes) -> tuple[bytes, bytes]:
     call, because reusing one with the same key breaks GCM.
 
     Args:
-        key: A ``KEY_SIZE_BYTES`` key.
-        plaintext: The bytes to protect.
-        aad: Associated data that must be given again to decrypt.
+        key (bytes): A ``KEY_SIZE_BYTES`` key.
+        plaintext (bytes): The bytes to protect.
+        aad (bytes): Associated data that must be given again to decrypt.
 
     Returns:
-        ``(nonce, ciphertext)``. The ciphertext ends with the 16-byte tag.
+        tuple[bytes, bytes]: ``(nonce, ciphertext)``. The ciphertext ends with the 16-byte tag.
 
     Raises:
         ValueError: ``key`` has the wrong length.
+
+    Example:
+        >>> from atlas_voyages.utils.crypto import decrypt, encrypt, generate_key
+        >>> key = generate_key()
+        >>> nonce, ciphertext = encrypt(key, b"4242424242424242", b"tok_1")
+        >>> decrypt(key, nonce, ciphertext, b"tok_1")
+        b'4242424242424242'
     """
     _check_key(key)
     nonce = os.urandom(NONCE_SIZE_BYTES)
@@ -58,17 +70,26 @@ def decrypt(key: bytes, nonce: bytes, ciphertext: bytes, aad: bytes) -> bytes:
     """Decrypt and authenticate data made by :func:`encrypt`.
 
     Args:
-        key: The key used to encrypt.
-        nonce: The nonce returned by :func:`encrypt`.
-        ciphertext: The ciphertext returned by :func:`encrypt`.
-        aad: The associated data given to :func:`encrypt`.
+        key (bytes): The key used to encrypt.
+        nonce (bytes): The nonce returned by :func:`encrypt`.
+        ciphertext (bytes): The ciphertext returned by :func:`encrypt`.
+        aad (bytes): The associated data given to :func:`encrypt`.
 
     Returns:
-        The original plaintext.
+        bytes: The original plaintext.
 
     Raises:
         ValueError: ``key`` or ``nonce`` has the wrong length.
         DecryptionError: The key, nonce, data or ``aad`` do not match.
+
+    Example:
+        >>> from atlas_voyages.utils.crypto import DecryptionError, decrypt, encrypt, generate_key
+        >>> key = generate_key()
+        >>> nonce, ciphertext = encrypt(key, b"secret", b"tok_1")
+        >>> decrypt(key, nonce, ciphertext, b"tok_2")
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.utils.crypto.DecryptionError: ...
     """
     _check_key(key)
 
@@ -87,14 +108,22 @@ def fingerprint(secret: bytes, pan: str) -> str:
     The same card gives the same value, and separators in the input are ignored.
 
     Args:
-        secret: An HMAC secret of at least ``KEY_SIZE_BYTES`` bytes.
-        pan: The card number.
+        secret (bytes): An HMAC secret of at least ``KEY_SIZE_BYTES`` bytes.
+        pan (str): The card number.
 
     Returns:
-        A 64-character hex digest.
+        str: A 64-character hex digest.
 
     Raises:
         ValueError: ``secret`` is too short or ``pan`` is malformed.
+
+    Example:
+        >>> from atlas_voyages.utils.crypto import fingerprint, generate_key
+        >>> secret = generate_key()
+        >>> fingerprint(secret, "4242424242424242") == fingerprint(secret, "4242424242424242")
+        True
+        >>> fingerprint(secret, "4242424242424242") == fingerprint(secret, "4000000000009995")
+        False
     """
     if len(secret) < KEY_SIZE_BYTES:
         raise ValueError(f"secret must be at least {KEY_SIZE_BYTES} bytes")
@@ -114,10 +143,10 @@ def plain_hash(pan: str) -> str:
     compare, which is why :func:`fingerprint` exists.
 
     Args:
-        pan: The card number.
+        pan (str): The card number.
 
     Returns:
-        A hex digest.
+        str: A hex digest.
 
     Raises:
         ValueError: ``pan`` is malformed.

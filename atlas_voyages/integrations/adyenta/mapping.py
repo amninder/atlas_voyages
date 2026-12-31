@@ -77,6 +77,14 @@ def token_result(response: httpx.Response, *, brand: str | None, last4: str | No
     """Map ``CreateCardTokenResponse``.
 
     Adyenta answers with the token only, so brand and last4 come from the caller.
+
+    Args:
+        response (httpx.Response): The SOAP answer.
+        brand (str | None): The card brand, known from the request.
+        last4 (str | None): The last four digits, known from the request.
+
+    Returns:
+        TokenResult: The outcome, token and card details.
     """
     answer = _read(response)
 
@@ -94,6 +102,12 @@ def charge_result(response: httpx.Response) -> ChargeResult:
 
     A refusal is a normal HTTP 200 answer with its own ``pspReference``. A system
     fault ``[905]`` is ``UNKNOWN``, and Adyenta has no way to look the charge up.
+
+    Args:
+        response (httpx.Response): The SOAP answer.
+
+    Returns:
+        ChargeResult: The outcome, reference and decline code.
     """
     answer = _read(response)
 
@@ -122,7 +136,14 @@ def charge_result(response: httpx.Response) -> ChargeResult:
 
 
 def refund_result(response: httpx.Response) -> RefundResult:
-    """Map ``RefundTransactionResponse``. The ``pspReference`` is the refund's own."""
+    """Map ``RefundTransactionResponse``. The ``pspReference`` is the refund's own.
+
+    Args:
+        response (httpx.Response): The SOAP answer.
+
+    Returns:
+        RefundResult: The outcome and the refund's new reference.
+    """
     answer = _read(response)
 
     if (

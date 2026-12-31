@@ -73,19 +73,30 @@ def authorise_and_capture(ctx: Context, fields: dict[str, object]) -> dict[str, 
     """Charge a card token.
 
     Args:
-        ctx: Provides the clock and the sleep used by the ``hang`` card.
-        fields: The request element as a dict: ``merchantAccount``,
+        ctx (Context): Provides the clock and the sleep used by the ``hang`` card.
+        fields (dict[str, object]): The request element as a dict: ``merchantAccount``,
             ``merchantReference``, ``amount`` (``value``, ``currency``) and ``cardToken``.
 
     Returns:
-        ``pspReference``, ``resultCode`` and ``processedAt`` when authorised, or
-        ``pspReference``, ``resultCode``, ``refusalCode`` and ``refusalReason`` when
-        refused.
+        dict[str, str]: ``pspReference``, ``resultCode`` and ``processedAt`` when authorised, or
+            ``pspReference``, ``resultCode``, ``refusalCode`` and ``refusalReason`` when refused.
 
     Raises:
-        ValidationFault: A field is missing or bad, or the token is unknown or is
-            not an Adyenta token.
+        ValidationFault: A field is missing or bad, or the token is unknown or is not an Adyenta
+            token.
         InternalFault: The card simulates a system error.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.tokens import create_card_token
+        >>> from atlas_voyages.core.adyenta.transactions import authorise_and_capture
+        >>> card_fields = {"number": "4242424242424242", "expiryMonth": "8", "expiryYear": "2029", "cvc": "123"}
+        >>> token = create_card_token(adyenta_ctx, merchant_account="AtlasVoyages", card=card_fields)["cardToken"]
+        >>> charge = authorise_and_capture(adyenta_ctx, {
+        ...     "merchantAccount": "AtlasVoyages", "merchantReference": "BKG-1", "cardToken": token,
+        ...     "amount": {"value": "10.50", "currency": "USD"},
+        ... })
+        >>> charge["resultCode"]
+        'AUTHORISED'
     """
     merchant_account = _text(fields.get("merchantAccount"), "merchantAccount")
     merchant_reference = _text(fields.get("merchantReference"), "merchantReference")
@@ -147,17 +158,35 @@ def refund_transaction(ctx: Context, fields: dict[str, object]) -> dict[str, str
     cannot together refund more than the charge.
 
     Args:
-        ctx: Provides the clock.
-        fields: The request element as a dict: ``merchantAccount``,
+        ctx (Context): Provides the clock.
+        fields (dict[str, object]): The request element as a dict: ``merchantAccount``,
             ``originalPspReference`` and ``amount`` (``value``, ``currency``).
 
     Returns:
-        ``pspReference`` (new, for the refund itself) and ``resultCode`` ``REFUNDED``.
+        dict[str, str]: ``pspReference`` (new, for the refund itself) and ``resultCode``
+            ``REFUNDED``.
 
     Raises:
-        ValidationFault: A field is missing or bad, the original reference is unknown,
-            is not an authorised charge, has another currency, or the amount is more
-            than what is left to refund.
+        ValidationFault: A field is missing or bad, the original reference is unknown, is not an
+            authorised charge, has another currency, or the amount is more than what is left to
+            refund.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.tokens import create_card_token
+        >>> from atlas_voyages.core.adyenta.transactions import authorise_and_capture
+        >>> card_fields = {"number": "4242424242424242", "expiryMonth": "8", "expiryYear": "2029", "cvc": "123"}
+        >>> token = create_card_token(adyenta_ctx, merchant_account="AtlasVoyages", card=card_fields)["cardToken"]
+        >>> charge = authorise_and_capture(adyenta_ctx, {
+        ...     "merchantAccount": "AtlasVoyages", "merchantReference": "BKG-1", "cardToken": token,
+        ...     "amount": {"value": "10.50", "currency": "USD"},
+        ... })
+        >>> from atlas_voyages.core.adyenta.transactions import refund_transaction
+        >>> refund = refund_transaction(adyenta_ctx, {
+        ...     "merchantAccount": "AtlasVoyages", "originalPspReference": charge["pspReference"],
+        ...     "amount": {"value": "4.00", "currency": "USD"},
+        ... })
+        >>> refund["pspReference"] != charge["pspReference"]
+        True
     """
     merchant_account = _text(fields.get("merchantAccount"), "merchantAccount")
     original_reference = _text(fields.get("originalPspReference"), "originalPspReference")
@@ -212,14 +241,27 @@ def get_transaction_status(ctx: Context, fields: dict[str, object]) -> dict[str,
     while it is only partly refunded. A refund shows ``REFUNDED``.
 
     Args:
-        ctx: Unused here, kept so every operation takes the context first.
-        fields: The request element as a dict with ``pspReference``.
+        ctx (Context): Unused here, kept so every operation takes the context first.
+        fields (dict[str, object]): The request element as a dict with ``pspReference``.
 
     Returns:
-        ``pspReference`` and ``resultCode``.
+        dict[str, str]: ``pspReference`` and ``resultCode``.
 
     Raises:
         ValidationFault: The reference is missing or unknown.
+
+    Example:
+        >>> from atlas_voyages.core.adyenta.tokens import create_card_token
+        >>> from atlas_voyages.core.adyenta.transactions import authorise_and_capture
+        >>> card_fields = {"number": "4242424242424242", "expiryMonth": "8", "expiryYear": "2029", "cvc": "123"}
+        >>> token = create_card_token(adyenta_ctx, merchant_account="AtlasVoyages", card=card_fields)["cardToken"]
+        >>> charge = authorise_and_capture(adyenta_ctx, {
+        ...     "merchantAccount": "AtlasVoyages", "merchantReference": "BKG-1", "cardToken": token,
+        ...     "amount": {"value": "10.50", "currency": "USD"},
+        ... })
+        >>> from atlas_voyages.core.adyenta.transactions import get_transaction_status
+        >>> get_transaction_status(adyenta_ctx, {"pspReference": charge["pspReference"]})["resultCode"]
+        'AUTHORISED'
     """
     reference = _text(fields.get("pspReference"), "pspReference")
 

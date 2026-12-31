@@ -21,8 +21,8 @@ def _handle(ctx: Context, body: bytes, soap_action: str | None) -> tuple[int, st
     """Parse a request, run it in the core and build the answer.
 
     Returns:
-        ``(200, success envelope)`` or ``(500, fault envelope)``. Every SOAP fault,
-        including a validation or authentication fault, is HTTP 500 in SOAP 1.1.
+        ``(200, success envelope)`` or ``(500, fault envelope)``. Every SOAP fault, including a
+            validation or authentication fault, is HTTP 500 in SOAP 1.1.
     """
     try:
         operation, credentials, fields = soap.parse_request(body, soap_action)
@@ -35,7 +35,14 @@ def _handle(ctx: Context, body: bytes, soap_action: str | None) -> tuple[int, st
 
 @router.post(SOAP_PATH, summary="Adyenta payment service (SOAP 1.1)")
 async def payment(request: Request) -> Response:
-    """Accept a SOAP envelope and answer with a SOAP envelope."""
+    """Accept a SOAP envelope and answer with a SOAP envelope.
+
+    Args:
+        request (Request): The incoming SOAP request.
+
+    Returns:
+        Response: The SOAP response or SOAP fault, always as XML.
+    """
     status, xml = await run_in_threadpool(
         _handle,
         request.app.state.ctx,

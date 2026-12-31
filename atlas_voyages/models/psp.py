@@ -21,6 +21,18 @@ class Psp(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """A payment provider such as ``stripely`` or ``adyenta``.
 
     A lower ``priority`` is tried first when the caller does not name a PSP.
+
+    Attributes:
+        code (str): Unique short code, such as ``stripely``.
+        name (str): Display name.
+        is_enabled (bool): Whether the PSP is switched on.
+        priority (int): Order of preference. Lower is tried first.
+        currencies (list[PspCurrency]): ISO currency codes the PSP accepts.
+        regions (list[PspRegion]): Regions the PSP serves.
+        health_checks (list[PspHealthCheck]): The health checks recorded for the PSP.
+        tokens (list[PaymentMethodToken]): The PSP tokens for the card.
+        attempts (list[PaymentAttempt]): The tries at PSPs, in order.
+        requested_payments (list[Payment]): Payments that named this PSP.
     """
 
     __soft_delete_cascade__ = ("tokens",)
@@ -52,7 +64,13 @@ class Psp(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
 
 
 class PspCurrency(Model):
-    """A currency a PSP accepts. It filters which PSPs are available for a payment."""
+    """A currency a PSP accepts. It filters which PSPs are available for a payment.
+
+    Attributes:
+        psp_id (int): Id of the PSP.
+        currency (str): ISO currency code the PSP accepts.
+        psp (Psp): The PSP.
+    """
 
     psp_id: Mapped[int] = mapped_column(
         BIG_ID, sa.ForeignKey("psp.id", ondelete="CASCADE"), primary_key=True
@@ -63,7 +81,13 @@ class PspCurrency(Model):
 
 
 class PspRegion(Model):
-    """A region a PSP serves. A payment is only routed to PSPs that serve its region."""
+    """A region a PSP serves. A payment is only routed to PSPs that serve its region.
+
+    Attributes:
+        psp_id (int): Id of the PSP.
+        region (Region): Region the PSP serves.
+        psp (Psp): The PSP.
+    """
 
     psp_id: Mapped[int] = mapped_column(
         BIG_ID, sa.ForeignKey("psp.id", ondelete="CASCADE"), primary_key=True
@@ -74,7 +98,16 @@ class PspRegion(Model):
 
 
 class PspHealthCheck(IdMixin, Model):
-    """One availability probe or observed outcome for a PSP."""
+    """One availability probe or observed outcome for a PSP.
+
+    Attributes:
+        psp_id (int): Id of the PSP.
+        status (PspHealthStatus): ``up``, ``degraded`` or ``down``.
+        latency_ms (int | None): How long the call took, in milliseconds.
+        error_message (str | None): Free text about what went wrong.
+        checked_at (datetime.datetime): When the check was made.
+        psp (Psp): The PSP that was checked.
+    """
 
     psp_id: Mapped[int] = mapped_column(
         BIG_ID, sa.ForeignKey("psp.id", ondelete="CASCADE"), index=True

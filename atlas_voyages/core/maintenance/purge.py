@@ -35,12 +35,21 @@ def purge_soft_deleted(
     ledger entry of a purged payment) are kept and lose the link.
 
     Args:
-        retention: How long a row must have been marked before it is removed. The
-            default removes everything that is marked when the job runs.
-        now: The current time. Defaults to the current UTC time.
+        retention (datetime.timedelta): How long a row must have been marked before it is removed.
+            The default removes everything that is marked when the job runs.
+        now (datetime.datetime | None): The current time. Defaults to the current UTC time.
 
     Returns:
-        The number of rows deleted, per table name. A second run returns zeros.
+        dict[str, int]: The number of rows deleted, per table name. A second run returns zeros.
+
+    Raises:
+        BaseException: Anything raised while deleting is re-raised after the transaction is rolled
+            back.
+
+    Example:
+        >>> from atlas_voyages.core.maintenance.purge import purge_soft_deleted
+        >>> sum(purge_soft_deleted().values())
+        0
     """
     cutoff = (now or dt.datetime.now(dt.UTC)) - retention
     removed: dict[str, int] = {}
@@ -69,7 +78,7 @@ def main() -> int:
     """Connect to ``DATABASE_URL`` and run the purge. Used by the scheduler.
 
     Returns:
-        ``0`` on success. The per-table counts are printed, never row data.
+        int: ``0`` on success. The per-table counts are printed, never row data.
     """
     url = os.environ.get("DATABASE_URL")
 

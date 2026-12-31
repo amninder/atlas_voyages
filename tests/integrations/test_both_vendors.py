@@ -1,5 +1,3 @@
-"""Both clients through the common interface, against both mocks running in one process."""
-
 import unittest
 
 from atlas_voyages.integrations import PspClient
@@ -35,10 +33,7 @@ EXPECTED = {
 
 
 class BothVendorsTests(unittest.TestCase):
-    """The gateway can treat the two vendors alike."""
-
     def setUp(self) -> None:
-        """Start both mocks at once and build one client for each."""
         stripely_server, adyenta_server = start_stripely(), start_adyenta()
         self.addCleanup(stop, stripely_server)
         self.addCleanup(stop, adyenta_server)
@@ -49,7 +44,6 @@ class BothVendorsTests(unittest.TestCase):
         self.currency = {"stripely": "usd", "adyenta": "USD"}
 
     def test_same_card_same_outcome_at_both_vendors(self) -> None:
-        """Every sandbox card ends the same way whichever vendor is asked."""
         for code, client in self.clients.items():
             for number, outcome in EXPECTED.items():
                 with self.subTest(vendor=code, number=number):
@@ -64,7 +58,6 @@ class BothVendorsTests(unittest.TestCase):
                     self.assertEqual(result.outcome, outcome)
 
     def test_tokens_only_work_at_their_own_vendor(self) -> None:
-        """A token from one vendor is an invalid request at the other, so fallback needs a token each."""
         tokens = {code: client.tokenize(card()).token for code, client in self.clients.items()}
 
         for code, client in self.clients.items():
@@ -77,7 +70,6 @@ class BothVendorsTests(unittest.TestCase):
                 self.assertEqual(result.outcome, O.INVALID_REQUEST)
 
     def test_charge_then_refund_everywhere(self) -> None:
-        """The same call sequence works at both vendors."""
         for code, client in self.clients.items():
             with self.subTest(vendor=code):
                 token = client.tokenize(card()).token
@@ -90,5 +82,4 @@ class BothVendorsTests(unittest.TestCase):
                 self.assertNotEqual(charge.transaction_id, refund.refund_id)
 
     def test_only_stripely_can_replay_a_charge(self) -> None:
-        """The gateway reads this flag to know whether an unknown charge may be sent again."""
         self.assertEqual({c: v.idempotent_charges for c, v in self.clients.items()}, {"stripely": True, "adyenta": False})

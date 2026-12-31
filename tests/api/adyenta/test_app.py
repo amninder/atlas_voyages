@@ -1,5 +1,3 @@
-"""SOAP contract tests for the Adyenta sandbox (``ADYENTA.md`` and ``adyenta.wsdl``)."""
-
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -24,7 +22,6 @@ CARDS = {
 
 
 def envelope(body: str, user: str = "AtlasVoyages_TEST", password: str = "sandbox-secret", header: bool = True) -> str:
-    """Wrap a request element in a SOAP envelope, like the guide's examples."""
     security = (
         f"<soap:Header><pay:Security><pay:Username>{user}</pay:Username>"
         f"<pay:Password>{password}</pay:Password></pay:Security></soap:Header>"
@@ -38,7 +35,6 @@ def envelope(body: str, user: str = "AtlasVoyages_TEST", password: str = "sandbo
 
 
 def create_token_body(number: str = CARDS["success"], month: str = "08", year: str = "2029") -> str:
-    """Return a ``CreateCardTokenRequest`` element."""
     return (
         "<pay:CreateCardTokenRequest><pay:merchantAccount>AtlasVoyages</pay:merchantAccount><pay:card>"
         f"<pay:number>{number}</pay:number><pay:expiryMonth>{month}</pay:expiryMonth>"
@@ -47,7 +43,6 @@ def create_token_body(number: str = CARDS["success"], month: str = "08", year: s
 
 
 def charge_body(token: str, value: str = "10.50", currency: str = "EUR", reference: str = "BKG-448291") -> str:
-    """Return an ``AuthoriseAndCaptureRequest`` element."""
     return (
         "<pay:AuthoriseAndCaptureRequest><pay:merchantAccount>AtlasVoyages</pay:merchantAccount>"
         f"<pay:merchantReference>{reference}</pay:merchantReference><pay:amount><pay:value>{value}</pay:value>"
@@ -57,7 +52,6 @@ def charge_body(token: str, value: str = "10.50", currency: str = "EUR", referen
 
 
 def refund_body(reference: str, value: str = "10.50", currency: str = "EUR") -> str:
-    """Return a ``RefundTransactionRequest`` element."""
     return (
         "<pay:RefundTransactionRequest><pay:merchantAccount>AtlasVoyages</pay:merchantAccount>"
         f"<pay:originalPspReference>{reference}</pay:originalPspReference><pay:amount><pay:value>{value}</pay:value>"
@@ -66,15 +60,11 @@ def refund_body(reference: str, value: str = "10.50", currency: str = "EUR") -> 
 
 
 def status_body(reference: str) -> str:
-    """Return a ``GetTransactionStatusRequest`` element."""
     return f"<pay:GetTransactionStatusRequest><pay:pspReference>{reference}</pay:pspReference></pay:GetTransactionStatusRequest>"
 
 
 class SoapTestCase(unittest.TestCase):
-    """Starts the app with a fixed clock, a fake sleep and no latency."""
-
     def setUp(self) -> None:
-        """Start the app, which creates the in-memory database."""
         self.sleeps: list[float] = []
         ctx = Context(
             Settings(hang_seconds=30.0, latency_ms=(0, 0)), now=lambda: NOW, sleep=self.sleeps.append
@@ -84,7 +74,6 @@ class SoapTestCase(unittest.TestCase):
         self.addCleanup(self.client.__exit__, None, None, None)
 
     def call(self, body: str, action: str | None = None, **envelope_args):
-        """POST an envelope. ``action`` is the SOAPAction header, set from the body if omitted."""
         headers = {"Content-Type": "text/xml; charset=utf-8"}
         name = re.search(r"<pay:(\w+)Request", body)
         action = action if action is not None else (name.group(1) if name else None)
@@ -95,31 +84,24 @@ class SoapTestCase(unittest.TestCase):
         return self.client.post(PATH, content=envelope(body, **envelope_args), headers=headers)
 
     def parse(self, response) -> ET.Element:
-        """Parse a response body and return the first element inside ``soap:Body``."""
         return ET.fromstring(response.text).find(f"{{{SOAP}}}Body")[0]
 
     def fields(self, response) -> dict[str, str]:
-        """Return the child elements of a response element as a dict."""
         return {child.tag.rpartition("}")[2]: (child.text or "") for child in self.parse(response)}
 
     def fault(self, response) -> tuple[str, str]:
-        """Return ``(faultcode, faultstring)`` of a fault response."""
         element = self.parse(response)
         self.assertEqual(element.tag, f"{{{SOAP}}}Fault")
         return element.findtext("faultcode"), element.findtext("faultstring")
 
     def token(self, number: str = CARDS["success"]) -> str:
-        """Create a card token and return it."""
         response = self.call(create_token_body(number))
         self.assertEqual(response.status_code, 200)
         return self.fields(response)["cardToken"]
 
 
 class ProtocolTests(SoapTestCase):
-    """Envelopes, headers and content types."""
-
     def test_responses_are_soap_xml(self) -> None:
-        """Success answers are ``text/xml`` envelopes with the ``pay`` namespace."""
         response = self.call(create_token_body())
 
         self.assertEqual(response.status_code, 200)
@@ -127,7 +109,6 @@ class ProtocolTests(SoapTestCase):
         self.assertEqual(self.parse(response).tag, f"{{{PAY}}}CreateCardTokenResponse")
 
     def test_authentication_faults(self) -> None:
-        """Missing header, wrong password and wrong user give ``[010]`` with HTTP 500."""
         for name, args in {
             "no header": {"header": False},
             "wrong password": {"password": "nope"},
@@ -141,7 +122,6 @@ class ProtocolTests(SoapTestCase):
                 self.assertTrue(text.startswith("[010]"))
 
     def test_malformed_and_unsafe_xml_is_refused(self) -> None:
-        """Broken XML, a DTD or an entity bomb gives ``[702]`` and does not blow up."""
         bomb = (
             '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>'
             f'<soap:Envelope xmlns:soap="{SOAP}"><soap:Body>&b;</soap:Body></soap:Envelope>'
@@ -160,7 +140,6 @@ class ProtocolTests(SoapTestCase):
                 self.assertNotIn("root:", response.text)
 
     def test_structural_problems(self) -> None:
-        """Wrong root, empty body, two elements, wrong namespace and unknown operation give ``[702]``."""
         creds = '<soap:Header><pay:Security><pay:Username>AtlasVoyages_TEST</pay:Username><pay:Password>sandbox-secret</pay:Password></pay:Security></soap:Header>'
         bodies = {
             "not an envelope": f'<pay:Other xmlns:pay="{PAY}"/>',
@@ -180,18 +159,15 @@ class ProtocolTests(SoapTestCase):
                 self.assertTrue(self.fault(response)[1].startswith("[702]"))
 
     def test_soap_action_must_match(self) -> None:
-        """A ``SOAPAction`` that names another operation is refused, a matching one is fine."""
         self.assertEqual(self.call(create_token_body(), action="GetTransactionStatus").status_code, 500)
         self.assertEqual(self.call(create_token_body(), action="CreateCardToken").status_code, 200)
 
     def test_soap_action_is_optional(self) -> None:
-        """Without the header the operation comes from the body."""
         response = self.client.post(PATH, content=envelope(create_token_body()))
 
         self.assertEqual(response.status_code, 200)
 
     def test_xml_in_values_is_escaped(self) -> None:
-        """A reference with markup comes back as valid XML in a fault text, not as markup."""
         response = self.call(status_body("<b>&"))
 
         self.assertEqual(response.status_code, 500)
@@ -199,14 +175,10 @@ class ProtocolTests(SoapTestCase):
 
 
 class TokenTests(SoapTestCase):
-    """``CreateCardToken``."""
-
     def test_token_shape(self) -> None:
-        """The token looks like ``ADYC-dddd-dddd-dddd``."""
         self.assertRegex(self.token(), r"^ADYC-\d{4}-\d{4}-\d{4}$")
 
     def test_malformed_cards_give_702_without_the_number(self) -> None:
-        """Bad number, checksum, month and year are ``[702]`` and never repeat the card."""
         for name, body in {
             "letters": create_token_body("4242abcd42424242"),
             "checksum": create_token_body("4242424242424241"),
@@ -223,10 +195,7 @@ class TokenTests(SoapTestCase):
 
 
 class ChargeTests(SoapTestCase):
-    """``AuthoriseAndCapture``."""
-
     def test_authorised(self) -> None:
-        """200, ``AUTHORISED``, a 16-digit reference and a ``processedAt``."""
         response = self.call(charge_body(self.token()))
         fields = self.fields(response)
 
@@ -237,7 +206,6 @@ class ChargeTests(SoapTestCase):
         self.assertNotIn("refusalCode", fields)
 
     def test_sandbox_test_cards(self) -> None:
-        """Every test card behaves as the table in the guide says."""
         for name, number in CARDS.items():
             with self.subTest(card=name):
                 response = self.call(charge_body(self.token(number)))
@@ -261,7 +229,6 @@ class ChargeTests(SoapTestCase):
         self.assertEqual(self.sleeps, [30.0])
 
     def test_no_idempotency(self) -> None:
-        """Two identical requests make two different transactions."""
         token = self.token()
         first = self.fields(self.call(charge_body(token)))["pspReference"]
         second = self.fields(self.call(charge_body(token)))["pspReference"]
@@ -269,7 +236,6 @@ class ChargeTests(SoapTestCase):
         self.assertNotEqual(first, second)
 
     def test_validation_faults(self) -> None:
-        """Bad token, currency and amount are ``[702]`` with HTTP 500."""
         token = self.token()
 
         for name, body in {
@@ -288,20 +254,15 @@ class ChargeTests(SoapTestCase):
                 self.assertTrue(self.fault(response)[1].startswith("[702]"))
 
     def test_usd_is_supported(self) -> None:
-        """USD works as well as EUR."""
         self.assertEqual(self.fields(self.call(charge_body(self.token(), currency="USD")))["resultCode"], "AUTHORISED")
 
 
 class RefundAndStatusTests(SoapTestCase):
-    """``RefundTransaction`` and ``GetTransactionStatus``."""
-
     def setUp(self) -> None:
-        """Make a charge of 10.50 EUR."""
         super().setUp()
         self.reference = self.fields(self.call(charge_body(self.token())))["pspReference"]
 
     def test_refund_has_a_new_reference(self) -> None:
-        """The refund answer has a NEW ``pspReference`` and ``REFUNDED``."""
         fields = self.fields(self.call(refund_body(self.reference)))
 
         self.assertEqual(fields["resultCode"], "REFUNDED")
@@ -309,7 +270,6 @@ class RefundAndStatusTests(SoapTestCase):
         self.assertNotEqual(fields["pspReference"], self.reference)
 
     def test_partial_refunds_and_over_refund(self) -> None:
-        """Partial refunds add up, and refunding more than is left is ``[702]``."""
         self.assertEqual(self.call(refund_body(self.reference, "4.00")).status_code, 200)
         self.assertEqual(self.call(refund_body(self.reference, "6.50")).status_code, 200)
 
@@ -319,7 +279,6 @@ class RefundAndStatusTests(SoapTestCase):
         self.assertTrue(self.fault(response)[1].startswith("[702]"))
 
     def test_refund_without_an_amount_is_refused(self) -> None:
-        """Adyenta does not infer full refunds."""
         body = (
             "<pay:RefundTransactionRequest><pay:merchantAccount>A</pay:merchantAccount>"
             f"<pay:originalPspReference>{self.reference}</pay:originalPspReference></pay:RefundTransactionRequest>"
@@ -328,7 +287,6 @@ class RefundAndStatusTests(SoapTestCase):
         self.assertTrue(self.fault(self.call(body))[1].startswith("[702]"))
 
     def test_unknown_reference_is_refused(self) -> None:
-        """Refunding or asking about an unknown reference is ``[702]``."""
         for body in (refund_body("0000000000000000"), status_body("0000000000000000")):
             response = self.call(body)
 
@@ -336,7 +294,6 @@ class RefundAndStatusTests(SoapTestCase):
             self.assertTrue(self.fault(response)[1].startswith("[702]"))
 
     def test_status(self) -> None:
-        """The status follows AUTHORISED, then REFUNDED once refunded in full."""
         self.assertEqual(
             self.fields(self.call(status_body(self.reference))),
             {"pspReference": self.reference, "resultCode": "AUTHORISED"},
@@ -347,7 +304,6 @@ class RefundAndStatusTests(SoapTestCase):
         self.assertEqual(self.fields(self.call(status_body(self.reference)))["resultCode"], "REFUNDED")
 
     def test_refused_charge_status(self) -> None:
-        """A refused charge has its own reference with status ``REFUSED``."""
         refused = self.fields(self.call(charge_body(self.token(CARDS["stolen"]))))["pspReference"]
 
         self.assertEqual(self.fields(self.call(status_body(refused)))["resultCode"], "REFUSED")

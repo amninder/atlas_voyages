@@ -1,5 +1,3 @@
-"""Fixtures for :mod:`atlas_voyages.models.ledger`."""
-
 import factory
 
 from atlas_voyages.models.enums import LedgerEntryType
@@ -10,14 +8,7 @@ from .payment import PaymentAttemptFactory
 
 
 class LedgerEntryFactory(BaseFactory):
-    """Builds the ``charge`` entry of a new attempt: +10.50 USD at the attempt's PSP.
-
-    Pass ``entry_type="refund"`` with a negative ``amount_minor`` for money out.
-    """
-
     class Meta:
-        """Factory options."""
-
         model = LedgerEntry
 
     attempt = factory.SubFactory(PaymentAttemptFactory)

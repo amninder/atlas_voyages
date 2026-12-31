@@ -1,5 +1,3 @@
-"""Fixtures for :mod:`atlas_voyages.models.payment`."""
-
 import datetime as dt
 
 import factory
@@ -13,15 +11,7 @@ from .psp import PspFactory
 
 
 class PaymentFactory(BaseFactory):
-    """Builds a pending :class:`~atlas_voyages.models.payment.Payment`.
-
-    ``requested_psp`` is left empty, as when the caller did not name a PSP. The
-    deadline is fixed (2026-08-10 12:05 UTC) so tests do not depend on the clock.
-    """
-
     class Meta:
-        """Factory options."""
-
         model = Payment
 
     idempotency_key = factory.Sequence(lambda n: f"payment-key-{n}")
@@ -34,15 +24,7 @@ class PaymentFactory(BaseFactory):
 
 
 class PaymentAttemptFactory(BaseFactory):
-    """Builds a successful :class:`~atlas_voyages.models.payment.PaymentAttempt`.
-
-    ``sequence`` and ``idempotency_key`` are unique, so several attempts can share a
-    payment. No token is attached.
-    """
-
     class Meta:
-        """Factory options."""
-
         model = PaymentAttempt
 
     payment = factory.SubFactory(PaymentFactory)

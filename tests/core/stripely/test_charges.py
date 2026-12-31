@@ -1,5 +1,3 @@
-"""Tests for ``atlas_voyages.core.stripely.charges``."""
-
 from unittest import mock
 
 import sqlalchemy as sa
@@ -23,10 +21,7 @@ HANG = "4000000000005900"
 
 
 class ChargeTestCase(StripelyTestCase):
-    """Adds counting helpers."""
-
     def charge_count(self) -> int:
-        """Return how many charges are stored."""
         try:
             return db_session.scalar(sa.select(sa.func.count()).select_from(StripelyCharge))
         finally:
@@ -34,10 +29,7 @@ class ChargeTestCase(StripelyTestCase):
 
 
 class CreateChargeTests(ChargeTestCase):
-    """Tests for :func:`atlas_voyages.core.stripely.charges.create_charge`."""
-
     def test_success(self) -> None:
-        """A good card gives 201 and a ``Charge`` object."""
         source = self.token()
         reply = self.charge(source)
 
@@ -58,7 +50,6 @@ class CreateChargeTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 1)
 
     def test_declines(self) -> None:
-        """Soft and hard declines give 402 with the decline code, and charge nothing."""
         for number, code in [(INSUFFICIENT_FUNDS, "insufficient_funds"), (STOLEN, "stolen_card")]:
             with self.subTest(code=code):
                 reply = self.charge(self.token(number))
@@ -73,7 +64,6 @@ class CreateChargeTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 0)
 
     def test_processor_failure(self) -> None:
-        """The ``api_error`` card raises ``ApiError`` and charges nothing."""
         with self.assertRaises(ApiError):
             self.charge(self.token(API_ERROR))
 
@@ -81,7 +71,6 @@ class CreateChargeTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 0)
 
     def test_hanging_card_waits_then_fails(self) -> None:
-        """The hang card sleeps for ``hang_seconds`` and then raises ``ApiError``."""
         with self.assertRaises(ApiError):
             self.charge(self.token(HANG))
 
@@ -89,7 +78,6 @@ class CreateChargeTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 0)
 
     def test_validation(self) -> None:
-        """Unknown tokens, foreign tokens, currencies and amounts are refused."""
         source = self.token()
         cases = {
             "unknown token": {"source": "tok_st_doesnotexist"},
@@ -107,7 +95,6 @@ class CreateChargeTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 0)
 
     def test_tokens_are_reusable(self) -> None:
-        """One token can be charged twice without a key."""
         source = self.token()
 
         self.assertNotEqual(self.charge(source).body["id"], self.charge(source).body["id"])
@@ -115,10 +102,7 @@ class CreateChargeTests(ChargeTestCase):
 
 
 class IdempotencyTests(ChargeTestCase):
-    """The ``Idempotency-Key`` replay rules."""
-
     def test_replay_returns_the_original_and_charges_once(self) -> None:
-        """The same key gives the same charge id and status, and one row."""
         source = self.token()
         first = self.charge(source, idempotency_key="key-1")
         second = self.charge(source, idempotency_key="key-1")
@@ -127,7 +111,6 @@ class IdempotencyTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 1)
 
     def test_replay_ignores_changed_parameters(self) -> None:
-        """A replay with another amount still returns the original charge."""
         source = self.token()
         first = self.charge(source, idempotency_key="key-1")
         second = self.charge(source, idempotency_key="key-1", amount=9999)
@@ -136,7 +119,6 @@ class IdempotencyTests(ChargeTestCase):
         self.assertEqual(first, second)
 
     def test_declines_are_replayed(self) -> None:
-        """A decline is stored under the key and replayed unchanged."""
         source = self.token(INSUFFICIENT_FUNDS)
 
         self.assertEqual(
@@ -145,7 +127,6 @@ class IdempotencyTests(ChargeTestCase):
         )
 
     def test_processor_failures_are_not_remembered(self) -> None:
-        """A 500 stores nothing, so the key is still free."""
         with self.assertRaises(ApiError):
             self.charge(self.token(API_ERROR), idempotency_key="key-1")
 
@@ -153,7 +134,6 @@ class IdempotencyTests(ChargeTestCase):
         db_session.remove()
 
     def test_different_keys_make_different_charges(self) -> None:
-        """Two keys make two charges."""
         source = self.token()
 
         self.assertNotEqual(
@@ -162,7 +142,6 @@ class IdempotencyTests(ChargeTestCase):
         )
 
     def test_key_expires_after_24_hours(self) -> None:
-        """After 24 hours the key makes a new charge."""
         source = self.token()
         first = self.charge(source, idempotency_key="key-1")
         self.now[0] += IDEMPOTENCY_TTL_SECONDS - 1
@@ -175,7 +154,6 @@ class IdempotencyTests(ChargeTestCase):
         self.assertEqual(self.charge_count(), 2)
 
     def test_concurrent_duplicate_loses_cleanly(self) -> None:
-        """If another request wins the key at the same moment, no second charge stays."""
         source = self.token()
         winner = self.charge(source, idempotency_key="key-1")
         real = charges._stored_reply
@@ -193,10 +171,7 @@ class IdempotencyTests(ChargeTestCase):
 
 
 class GetChargeTests(ChargeTestCase):
-    """Tests for :func:`atlas_voyages.core.stripely.charges.get_charge`."""
-
     def test_found_and_not_found(self) -> None:
-        """A stored charge is returned and an unknown id raises ``NotFoundError``."""
         created = self.charge(self.token()).body
 
         self.assertEqual(charges.get_charge(self.ctx, created["id"]), created)

@@ -16,11 +16,19 @@ def authenticate(ctx: Context, authorization: str | None) -> None:
     The comparison takes the same time whether the key is nearly right or all wrong.
 
     Args:
-        ctx: Provides the configured key.
-        authorization: The raw header value, or ``None`` if it was not sent.
+        ctx (Context): Provides the configured key.
+        authorization (str | None): The raw header value, or ``None`` if it was not sent.
 
     Raises:
         AuthenticationRequired: The header is missing, malformed or the key is wrong.
+
+    Example:
+        >>> from atlas_voyages.core.gateway.auth import authenticate
+        >>> authenticate(ctx, "Bearer playground")
+        >>> authenticate(ctx, "Bearer wrong")
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.gateway.errors.AuthenticationRequired: Invalid API key.
     """
     if not authorization or not authorization.startswith(_BEARER):
         raise AuthenticationRequired("Send the API key as 'Authorization: Bearer <key>'.")

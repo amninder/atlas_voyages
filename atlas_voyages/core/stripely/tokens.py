@@ -28,19 +28,26 @@ def create_token(
     token is charged.
 
     Args:
-        ctx: Provides the clock, the encryption key and the fingerprint secret.
-        number: The card number, with or without spaces or dashes.
-        exp_month: Expiry month, 1 to 12.
-        exp_year: Expiry year, four digits.
-        cvc: The security code. Only checked for presence.
+        ctx (Context): Provides the clock, the encryption key and the fingerprint secret.
+        number (str): The card number, with or without spaces or dashes.
+        exp_month (int): Expiry month, 1 to 12.
+        exp_year (int): Expiry year, four digits.
+        cvc (str): The security code. Only checked for presence.
 
     Returns:
-        The ``Token`` object: ``id``, ``object``, ``brand``, ``last4`` and ``created``.
+        dict[str, Any]: The ``Token`` object: ``id``, ``object``, ``brand``, ``last4`` and
+            ``created``.
 
     Raises:
-        InvalidRequestError: The number is malformed or fails the Luhn check (the
-            listed sandbox test cards are exempt), the code is empty, the month is
-            out of range or the card has expired.
+        InvalidRequestError: The number is malformed or fails the Luhn check (the listed sandbox
+            test cards are exempt), the code is empty, the month is out of range or the card has
+            expired.
+
+    Example:
+        >>> from atlas_voyages.core.stripely.tokens import create_token
+        >>> token = create_token(stripely_ctx, number="4242424242424242", exp_month=8, exp_year=2029, cvc="123")
+        >>> token["object"], token["brand"], token["last4"]
+        ('token', 'visa', '4242')
     """
     now = int(ctx.now())
     token_id = new_id(TOKEN_PREFIX)

@@ -30,17 +30,36 @@ def create_app(ctx: Context | None = None) -> FastAPI:
     """Build the application.
 
     Args:
-        ctx: The settings, PSP clients and clock to use. Defaults to settings and
+        ctx (Context | None): The settings, PSP clients and clock to use. Defaults to settings and
             clients read from the environment.
 
     Returns:
-        The FastAPI app. Its database is created and the known PSPs are seeded on
-        start-up, and everything is closed on shutdown.
+        FastAPI: The FastAPI app. Its database is created and the known PSPs are seeded on start-up,
+            and everything is closed on shutdown.
+
+    Example:
+        >>> from fastapi.testclient import TestClient
+        >>> from atlas_voyages.api.gateway.app import create_app
+        >>> with TestClient(create_app(ctx)) as client:
+        ...     health = client.get("/health").json()
+        ...     psps = client.get("/v1/psps", headers={"Authorization": "Bearer playground"}).status_code
+        ...     no_key = client.get("/v1/psps").status_code
+        >>> health, psps, no_key
+        ({'status': 'ok'}, 200, 401)
     """
     ctx = ctx or Context(Settings.from_env(), build_clients())
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> cabc.AsyncIterator[None]:
+        """Create the database and seed the PSPs on start-up, close everything on shutdown.
+
+        Args:
+            _ (FastAPI): The application. Not used.
+
+        Returns:
+            AsyncIterator[None]: Yields once the application is running. Shutdown starts when it
+                resumes.
+        """
         database.init_database(ctx.settings)
 
         if ctx.settings.seed_psps:
@@ -70,12 +89,25 @@ def create_app(ctx: Context | None = None) -> FastAPI:
 
     @app.get("/health", tags=["health"], summary="Liveness check")
     def health() -> dict[str, str]:
-        """Say the process is up. Needs no key."""
+        """Say the process is up. Needs no key.
+
+        Returns:
+            dict[str, str]: ``{"status": "ok"}``.
+        """
         return {"status": "ok"}
 
     @app.middleware("http")
     async def require_api_key(request: Request, call_next: cabc.Callable) -> JSONResponse:
-        """Check the key on every ``/v1`` route before anything is parsed."""
+        """Check the key on every ``/v1`` route before anything is parsed.
+
+        Args:
+            request (Request): The incoming request.
+            call_next (Callable): Calls the rest of the application.
+
+        Returns:
+            JSONResponse: The 401 answer if the key is missing or wrong, otherwise the route's
+                response.
+        """
         if request.url.path.startswith(API_PREFIX):
             try:
                 auth.authenticate(ctx, request.headers.get("authorization"))
@@ -86,7 +118,15 @@ def create_app(ctx: Context | None = None) -> FastAPI:
 
     @app.exception_handler(GatewayError)
     async def gateway_error(_: Request, error: GatewayError) -> JSONResponse:
-        """Answer a service error with its status and ``{"error": ...}`` body."""
+        """Answer a service error with its status and ``{"error": ...}`` body.
+
+        Args:
+            _ (Request): The request. Not used.
+            error (GatewayError): The error raised by a service.
+
+        Returns:
+            JSONResponse: The error's status code and ``{"error": ...}`` body.
+        """
         return JSONResponse(error.body(), status_code=error.status_code)
 
     @app.exception_handler(RequestValidationError)
@@ -95,6 +135,13 @@ def create_app(ctx: Context | None = None) -> FastAPI:
 
         The message names the fields only. It never repeats a submitted value, so a
         card number cannot leak into an error.
+
+        Args:
+            _ (Request): The request. Not used.
+            error (RequestValidationError): The validation error, with field names and messages.
+
+        Returns:
+            JSONResponse: A 422 answer that names the fields and never repeats a submitted value.
         """
         problems = "; ".join(
             f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}" for item in error.errors()

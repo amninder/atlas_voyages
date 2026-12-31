@@ -19,11 +19,19 @@ def authenticate(ctx: Context, authorization: str | None) -> None:
     that starts with ``API_KEY_PREFIX`` is accepted.
 
     Args:
-        ctx: Provides the settings.
-        authorization: The raw header value, or ``None`` if it was not sent.
+        ctx (Context): Provides the settings.
+        authorization (str | None): The raw header value, or ``None`` if it was not sent.
 
     Raises:
         AuthenticationError: The header is missing, malformed or the key is wrong.
+
+    Example:
+        >>> from atlas_voyages.core.stripely.auth import authenticate
+        >>> authenticate(stripely_ctx, "Bearer sk_test_playground")
+        >>> authenticate(stripely_ctx, "Bearer sk_test_wrong")
+        Traceback (most recent call last):
+            ...
+        atlas_voyages.core.stripely.errors.AuthenticationError: ...
     """
     if not authorization or not authorization.startswith(_BEARER):
         raise AuthenticationError(

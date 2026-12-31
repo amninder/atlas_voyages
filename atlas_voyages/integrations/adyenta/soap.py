@@ -31,10 +31,10 @@ class Answer:
     """What came back in the SOAP body.
 
     Attributes:
-        name: The element name without its namespace, such as
-            ``AuthoriseAndCaptureResponse`` or ``Fault``.
-        fields: Child elements of a response, name to text.
-        faultstring: The ``faultstring`` of a fault, otherwise ``None``.
+        name (str): The element name without its namespace, such as ``AuthoriseAndCaptureResponse``
+            or ``Fault``.
+        fields (dict[str, str]): Child elements of a response, name to text.
+        faultstring (str | None): The ``faultstring`` of a fault, otherwise ``None``.
     """
 
     name: str
@@ -43,7 +43,18 @@ class Answer:
 
     @property
     def is_fault(self) -> bool:
-        """Return whether the body is a ``soap:Fault``."""
+        """Return whether the body is a ``soap:Fault``.
+
+        Returns:
+            bool: Whether the answer is a SOAP fault.
+
+        Example:
+            >>> from atlas_voyages.integrations.adyenta.soap import Answer
+            >>> Answer("Fault", {}, "[905] Internal error").is_fault
+            True
+            >>> Answer("GetTransactionStatusResponse", {"resultCode": "AUTHORISED"}, None).is_fault
+            False
+        """
         return self.faultstring is not None
 
 
@@ -61,13 +72,19 @@ def build_request(operation: str, username: str, password: str, fields: Fields) 
     """Build a request envelope with the ``Security`` header.
 
     Args:
-        operation: The operation name, such as ``"AuthoriseAndCapture"``.
-        username: Value for ``pay:Username``.
-        password: Value for ``pay:Password``.
-        fields: The request fields, in order.
+        operation (str): The operation name, such as ``"AuthoriseAndCapture"``.
+        username (str): Value for ``pay:Username``.
+        password (str): Value for ``pay:Password``.
+        fields (Fields): The request fields, in order.
 
     Returns:
-        The XML text. The password is in it, so it must never be logged.
+        str: The XML text. The password is in it, so it must never be logged.
+
+    Example:
+        >>> from atlas_voyages.integrations.adyenta.soap import build_request
+        >>> xml = build_request("GetTransactionStatus", "user", "pass", {"pspReference": "123"})
+        >>> "GetTransactionStatusRequest" in xml, "<pay:pspReference>123</pay:pspReference>" in xml
+        (True, True)
     """
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
@@ -90,13 +107,23 @@ def parse_answer(text: str) -> Answer:
     """Read the body of an answer.
 
     Args:
-        text: The response body.
+        text (str): The response body.
 
     Returns:
-        The response element with its fields, or the fault.
+        Answer: The response element with its fields, or the fault.
 
     Raises:
         MalformedAnswer: Not XML, not a SOAP envelope, or the body is empty.
+
+    Example:
+        >>> from atlas_voyages.api.adyenta.soap import build_fault, build_response
+        >>> from atlas_voyages.core.adyenta.errors import ValidationFault
+        >>> from atlas_voyages.integrations.adyenta.soap import parse_answer
+        >>> answer = parse_answer(build_response("GetTransactionStatus", {"resultCode": "AUTHORISED"}))
+        >>> answer.is_fault, answer.fields
+        (False, {'resultCode': 'AUTHORISED'})
+        >>> parse_answer(build_fault(ValidationFault("bad"))).faultstring
+        '[702] Request validation failed: bad'
     """
     try:
         root = safe_et.fromstring(text, forbid_dtd=True)

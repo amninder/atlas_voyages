@@ -12,10 +12,15 @@ def luhn_valid(pan: str) -> bool:
     exists.
 
     Args:
-        pan: The card number, possibly with spaces or dashes.
+        pan (str): The card number, possibly with spaces or dashes.
 
     Returns:
-        ``True`` if the number is well formed and its checksum is right.
+        bool: ``True`` if the number is well formed and its checksum is right.
+
+    Example:
+        >>> from atlas_voyages.utils.luhn import luhn_valid
+        >>> luhn_valid("4242424242424242"), luhn_valid("4242424242424241")
+        (True, False)
     """
     digits = normalize_pan(pan)
 
@@ -44,11 +49,16 @@ def detect_brand(pan: str) -> CardBrand | None:
     Only the prefix is looked at. The Luhn check is not run.
 
     Args:
-        pan: The card number, possibly with spaces or dashes.
+        pan (str): The card number, possibly with spaces or dashes.
 
     Returns:
-        The matching :class:`~atlas_voyages.constants.cards.CardBrand`, or ``None``
-        for a malformed number or an unknown prefix.
+        CardBrand | None: The matching :class:`~atlas_voyages.constants.cards.CardBrand`, or
+            ``None`` for a malformed number or an unknown prefix.
+
+    Example:
+        >>> from atlas_voyages.utils.luhn import detect_brand
+        >>> detect_brand("4242424242424242").value
+        'visa'
     """
     digits = normalize_pan(pan)
 

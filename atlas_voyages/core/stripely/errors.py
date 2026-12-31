@@ -33,7 +33,7 @@ class StripelyError(Exception):
         """Store the message.
 
         Args:
-            message: Human-readable text for ``error.message``.
+            message (str): Human-readable text for ``error.message``.
         """
         super().__init__(message)
         self.message = message
@@ -42,7 +42,12 @@ class StripelyError(Exception):
         """Return the JSON body of the error.
 
         Returns:
-            ``{"error": {"type": ..., "message": ...}}``.
+            dict[str, Any]: ``{"error": {"type": ..., "message": ...}}``.
+
+        Example:
+            >>> from atlas_voyages.core.stripely.errors import NotFoundError
+            >>> NotFoundError("No such charge.").body()
+            {'error': {'type': 'invalid_request_error', 'message': 'No such charge.'}}
         """
         return {"error": {"type": self.error_type, "message": self.message}}
 
@@ -74,7 +79,7 @@ class ApiError(StripelyError):
         """Use the standard Stripely message by default.
 
         Args:
-            message: Text for ``error.message``.
+            message (str): Text for ``error.message``.
         """
         super().__init__(message)
 
@@ -89,7 +94,7 @@ class CardDeclinedError(StripelyError):
         """Build the decline for a card behaviour.
 
         Args:
-            behavior: ``INSUFFICIENT_FUNDS`` (soft) or ``STOLEN_CARD`` (hard).
+            behavior (CardBehavior): ``INSUFFICIENT_FUNDS`` (soft) or ``STOLEN_CARD`` (hard).
         """
         super().__init__(DECLINE_MESSAGES[behavior])
         self.decline_code = behavior.value
@@ -98,7 +103,7 @@ class CardDeclinedError(StripelyError):
         """Return the ``card_declined`` body with its ``decline_code``.
 
         Returns:
-            ``{"error": {"type": "card_error", "code": "card_declined", ...}}``.
+            dict[str, Any]: ``{"error": {"type": "card_error", "code": "card_declined", ...}}``.
         """
         return {
             "error": {
@@ -115,8 +120,8 @@ class Reply:
     """A finished answer: an HTTP status and a JSON body.
 
     Attributes:
-        status_code: HTTP status.
-        body: JSON-serialisable body.
+        status_code (int): HTTP status.
+        body (dict[str, Any]): JSON-serialisable body.
     """
 
     status_code: int

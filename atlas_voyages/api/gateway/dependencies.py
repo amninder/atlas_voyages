@@ -10,7 +10,14 @@ from atlas_voyages.core.gateway.settings import Context
 
 
 def get_context(request: Request) -> Context:
-    """Return the context the app was created with."""
+    """Return the context the app was created with.
+
+    Args:
+        request (Request): The incoming request.
+
+    Returns:
+        Context: The context the app was created with.
+    """
     return request.app.state.ctx
 
 

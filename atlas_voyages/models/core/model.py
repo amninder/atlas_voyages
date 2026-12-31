@@ -35,12 +35,20 @@ class BindMixin:
     A model without ``__bind_key__`` keeps the metadata of its parent. A model that
     sets ``metadata`` or ``__table__`` itself is left alone. The metadata is only set
     on the child when it differs from the parent's.
+
+    Attributes:
+        metadata (sqlalchemy.MetaData): The ``MetaData`` the model's table is created on.
     """
 
     metadata: sa.MetaData
 
     @classmethod
     def __init_subclass__(cls: type[BindMixin], **kwargs: t.Any) -> None:
+        """Give a model with a ``__bind_key__`` the ``MetaData`` of that bind key.
+
+        Args:
+            **kwargs (Any): Passed on to the parent class.
+        """
         if not ("metadata" in cls.__dict__ or "__table__" in cls.__dict__) and hasattr(
             cls, "__bind_key__"
         ):
@@ -57,6 +65,9 @@ class NameMixin:
 
     A name is set for non-abstract models that do not define ``__tablename__``. A
     model with no primary key gets no table of its own (single-table inheritance).
+
+    Attributes:
+        metadata (sqlalchemy.MetaData): The ``MetaData`` the model's table is created on.
     """
 
     metadata: sa.MetaData
@@ -65,6 +76,11 @@ class NameMixin:
 
     @classmethod
     def __init_subclass__(cls: type[NameMixin], **kwargs: t.Any) -> None:
+        """Set ``__tablename__`` from the class name when the model needs one.
+
+        Args:
+            **kwargs (Any): Passed on to the parent class.
+        """
         if should_set_tablename(cls):
             cls.__tablename__ = camel_to_snake_case(cls.__name__)
 
@@ -84,6 +100,14 @@ class NameMixin:
 
         Returns ``None`` when the model has no primary key and a parent defines a
         table, which means single-table inheritance.
+
+        Args:
+            *args (Any): Passed on to ``sqlalchemy.Table``.
+            **kwargs (Any): Passed on to ``sqlalchemy.Table``.
+
+        Returns:
+            sqlalchemy.Table | None: The table, or ``None`` for single-table inheritance, which
+                reuses the parent's table.
         """
         schema = kwargs.get("schema")
         key = args[0] if schema is None else f"{schema}.{args[0]}"
@@ -126,6 +150,9 @@ def should_set_tablename(cls: type) -> bool:
 
     ``__table_cls__`` later removes the name again when the model turns out to use
     single-table inheritance.
+
+    Returns:
+        bool: Whether the class needs a generated table name.
     """
     if (
         cls.__dict__.get("__abstract__", False)
@@ -151,6 +178,18 @@ def should_set_tablename(cls: type) -> bool:
 
 
 def camel_to_snake_case(name: str) -> str:
-    """Convert a ``CamelCase`` name to ``snake_case``."""
+    """Convert a ``CamelCase`` name to ``snake_case``.
+
+    Args:
+        name (str): A class name such as ``HTTPServer``.
+
+    Returns:
+        str: The name in snake case, such as ``http_server``.
+
+    Example:
+        >>> from atlas_voyages.models.core.model import camel_to_snake_case
+        >>> camel_to_snake_case("PaymentAttempt"), camel_to_snake_case("HTTPServer")
+        ('payment_attempt', 'http_server')
+    """
     name = re.sub(r"((?<=[a-z0-9])[A-Z]|(?!^)[A-Z](?=[a-z]))", r"_\1", name)
     return name.lower().lstrip("_")

@@ -1,5 +1,3 @@
-"""Tests for ``atlas_voyages.core.stripely.refunds``."""
-
 import sqlalchemy as sa
 
 from atlas_voyages.core.stripely import refunds
@@ -11,19 +9,14 @@ from .support import NOW, StripelyTestCase
 
 
 class CreateRefundTests(StripelyTestCase):
-    """Tests for :func:`atlas_voyages.core.stripely.refunds.create_refund`."""
-
     def setUp(self) -> None:
-        """Make a charge of 1050."""
         super().setUp()
         self.charge_id = self.charge(self.token()).body["id"]
 
     def refund(self, amount: int | None = None) -> dict:
-        """Refund the charge."""
         return refunds.create_refund(self.ctx, charge_id=self.charge_id, amount=amount)
 
     def test_full_refund_when_amount_omitted(self) -> None:
-        """No amount refunds the whole charge."""
         result = self.refund()
 
         self.assertTrue(result.pop("id").startswith("re_"))
@@ -33,7 +26,6 @@ class CreateRefundTests(StripelyTestCase):
         )
 
     def test_partial_refunds_add_up(self) -> None:
-        """Partial refunds are allowed until the charge is used up."""
         self.assertEqual(self.refund(300)["amount"], 300)
         self.assertEqual(self.refund(750)["amount"], 750)
 
@@ -41,13 +33,11 @@ class CreateRefundTests(StripelyTestCase):
             self.refund(1)
 
     def test_omitted_amount_refunds_the_remainder(self) -> None:
-        """After a partial refund, no amount refunds what is left."""
         self.refund(300)
 
         self.assertEqual(self.refund()["amount"], 750)
 
     def test_over_refund_is_refused_and_stores_nothing(self) -> None:
-        """More than the remaining amount raises ``InvalidRequestError``."""
         self.refund(1000)
 
         with self.assertRaises(InvalidRequestError) as caught:
@@ -58,14 +48,12 @@ class CreateRefundTests(StripelyTestCase):
         db_session.remove()
 
     def test_full_refund_twice_is_refused(self) -> None:
-        """A fully refunded charge cannot be refunded again."""
         self.refund()
 
         with self.assertRaises(InvalidRequestError):
             self.refund()
 
     def test_bad_amount_and_unknown_charge(self) -> None:
-        """A non-positive amount and an unknown charge raise ``InvalidRequestError``."""
         with self.assertRaises(InvalidRequestError):
             self.refund(0)
 

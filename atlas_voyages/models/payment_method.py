@@ -16,7 +16,16 @@ if t.TYPE_CHECKING:
 
 
 class PaymentMethod(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
-    """A card of Atlas's traveller. Holds display data only, never the card number or CVC."""
+    """A card of Atlas's traveller. Holds display data only, never the card number or CVC.
+
+    Attributes:
+        brand (str): Card brand, such as ``visa``.
+        last4 (str): Last four digits of the card.
+        exp_month (int): Card expiry month, 1 to 12.
+        exp_year (int): Card expiry year, four digits.
+        payments (list[Payment]): The payments made with this card.
+        tokens (list[PaymentMethodToken]): The PSP tokens for the card.
+    """
 
     __soft_delete_cascade__ = ("tokens",)
 
@@ -39,6 +48,14 @@ class PaymentMethodToken(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """The alias one PSP issued for a card.
 
     A token only works at the PSP that issued it, so a card has at most one per PSP.
+
+    Attributes:
+        payment_method_id (int): Id of the saved card.
+        psp_id (int): Id of the PSP.
+        token (str): The PSP's token for the card.
+        payment_method (PaymentMethod): The saved card.
+        psp (Psp): The PSP.
+        attempts (list[PaymentAttempt]): The tries at PSPs, in order.
     """
 
     __table_args__ = (
