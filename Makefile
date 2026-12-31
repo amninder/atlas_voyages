@@ -3,7 +3,7 @@
 PACKAGE      ?= atlas_voyages
 REQUIREMENTS ?= requires/dev.txt
 
-.PHONY: help init clean clean-pyc clean-test lint test coverage
+.PHONY: help init clean clean-pyc clean-test lint test coverage stripely-mock
 .DEFAULT_GOAL := help
 
 help: ## show this help
@@ -16,6 +16,9 @@ test: ## run the pytest suite
 
 coverage: ## run the pytest suite and write the coverage files (.coverage, coverage.xml)
 	pytest --cov=$(PACKAGE) --cov-report=term-missing --cov-report=xml
+
+stripely-mock: ## run the Stripely sandbox mock on http://localhost:4001/v1
+	uvicorn atlas_voyages.api.stripely.app:create_app --factory --port 4001
 
 clean: clean-pyc ## run all clean targets (currently: clean-pyc)
 
