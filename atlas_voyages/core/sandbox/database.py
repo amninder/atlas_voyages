@@ -1,15 +1,15 @@
-"""Create and dispose a sandbox database."""
+"""Create and dispose a sandbox database, without touching other bind keys.
+
+Several sandboxes (and the gateway itself) can run in one process, each on its own
+bind key. Starting or stopping one only replaces or removes its own engine.
+"""
 
 from __future__ import annotations
 
+import sqlalchemy as sa
 from sqlalchemy.pool import StaticPool
 
-from atlas_voyages.models.core import (
-    configure_engines,
-    db_session,
-    engines,
-    get_metadata,
-)
+from atlas_voyages.models.core import db_session, engines, get_metadata
 
 _IN_MEMORY_URLS = ("sqlite://", "sqlite:///:memory:")
 
@@ -19,6 +19,7 @@ def init_database(bind_key: str, database_url: str) -> None:
 
     The model module of the sandbox must be imported first, so its tables exist.
     In-memory SQLite uses one shared connection, so every thread sees the same data.
+    An engine already registered for the key is disposed and replaced.
 
     Args:
         bind_key: The sandbox's bind key, such as ``"adyenta"``.
@@ -32,11 +33,23 @@ def init_database(bind_key: str, database_url: str) -> None:
         if database_url in _IN_MEMORY_URLS:
             options["poolclass"] = StaticPool
 
-    configure_engines({bind_key: database_url}, **options)
+    previous = engines.pop(bind_key, None)
+
+    if previous is not None:
+        previous.dispose()
+
+    engines[bind_key] = sa.create_engine(database_url, **options)
     get_metadata(bind_key).create_all(engines[bind_key])
 
 
-def dispose_database() -> None:
-    """Close the sessions and connections of the sandbox database."""
+def dispose_database(bind_key: str) -> None:
+    """Close the sessions and the engine of one sandbox. Other engines stay.
+
+    Args:
+        bind_key: The sandbox's bind key.
+    """
     db_session.remove()
-    configure_engines({})
+    engine = engines.pop(bind_key, None)
+
+    if engine is not None:
+        engine.dispose()

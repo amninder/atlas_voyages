@@ -1,1 +1,5 @@
-"""Stripely client (JSON REST, see Processor_Integrations/stripely.openapi.yaml)."""
+"""Client of the Stripely REST API."""
+
+from .client import StripelyClient
+
+__all__ = ["StripelyClient"]
