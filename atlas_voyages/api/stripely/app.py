@@ -116,7 +116,7 @@ def create_app(ctx: Context | None = None) -> FastAPI:
             error (RequestValidationError): The validation error, with field names and messages.
 
         Returns:
-            JSONResponse: A 422 answer that names the fields and never repeats a submitted value.
+            JSONResponse: A 400 answer that names the fields and never repeats a submitted value.
         """
         problems = "; ".join(
             f"{'.'.join(str(part) for part in item['loc'][1:])}: {item['msg']}"

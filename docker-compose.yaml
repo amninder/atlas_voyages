@@ -1,0 +1,86 @@
+# The gateway, the two sandbox PSPs, PostgreSQL and Swagger UI (http://localhost:8080).
+#
+#   cp .env.example .env     # then edit the secrets
+#   docker compose up --build
+#
+# The three API services run in one container, managed by supervisord.
+
+services:
+  atlas_voyages:
+    build:
+      context: .
+      dockerfile: compose/atlas_voyages/Dockerfile
+    image: atlas_voyages:latest
+    # Everything in .env reaches the container. The database URL is built from the Postgres
+    # settings below and wins over any GATEWAY_DATABASE_URL in .env.
+    env_file: .env
+    environment:
+      GATEWAY_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./compose/atlas_voyages/supervisord.conf:/etc/supervisord.conf:ro
+    ports:
+      - "${GATEWAY_PORT:-4000}:4000"
+      - "${STRIPELY_PORT:-4001}:4001"
+      - "${ADYENTA_PORT:-4002}:4002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # Swagger UI for the three services, from compose/openapi/openapi.yaml (one section per PSP).
+  # It forwards "Try it out" calls to the atlas_voyages container over the compose network.
+  openapi:
+    image: swaggerapi/swagger-ui:v5.36.0
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+      PORT: "8080"
+      BASE_URL: /
+      DOC_EXPANSION: list
+      TRY_IT_OUT_ENABLED: "true"
+      PERSIST_AUTHORIZATION: "true"
+    volumes:
+      - ./compose/openapi:/spec:ro
+      - ./compose/openapi/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${OPENAPI_PORT:-8080}:8080"
+    depends_on:
+      atlas_voyages:
+        condition: service_healthy
+    healthcheck:
+      # Proves the three services answer from this container.
+      test: >-
+        wget -q -O /dev/null http://atlas_voyages:4000/health
+        && wget -q -O /dev/null http://atlas_voyages:4001/docs
+        && wget -q -O /dev/null http://atlas_voyages:4002/docs
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # Only this machine can reach the database from outside Docker.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

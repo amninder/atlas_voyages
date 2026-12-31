@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.venv
+.plan
+.diagrams
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.xml
+**/__pycache__
+**/*.pyc
+docs
+tests
+compose
+docker-compose.yaml
+*.md
