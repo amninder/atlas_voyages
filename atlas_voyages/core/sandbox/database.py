@@ -14,7 +14,7 @@ from atlas_voyages.models.core import db_session, engines, get_metadata
 _IN_MEMORY_URLS = ("sqlite://", "sqlite:///:memory:")
 
 
-def init_database(bind_key: str, database_url: str) -> None:
+def init_database(bind_key: str | None, database_url: str, *, create_tables: bool = True) -> None:
     """Create the engine for ``bind_key`` and the tables on its metadata.
 
     The model module of the sandbox must be imported first, so its tables exist.
@@ -24,6 +24,8 @@ def init_database(bind_key: str, database_url: str) -> None:
     Args:
         bind_key: The sandbox's bind key, such as ``"adyenta"``.
         database_url: SQLAlchemy URL of the sandbox database.
+        create_tables: Create the tables on the metadata. The gateway turns this off
+            for a real database, which is migrated instead.
     """
     options: dict[str, object] = {}
 
@@ -39,7 +41,8 @@ def init_database(bind_key: str, database_url: str) -> None:
         previous.dispose()
 
     engines[bind_key] = sa.create_engine(database_url, **options)
-    get_metadata(bind_key).create_all(engines[bind_key])
+    if create_tables:
+        get_metadata(bind_key).create_all(engines[bind_key])
 
 
 def dispose_database(bind_key: str) -> None:

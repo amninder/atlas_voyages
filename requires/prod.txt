@@ -1,3 +1,4 @@
 -r base.txt
 # Additional libraries for deployment to our infrastructure
 uvicorn[standard]>=0.30
+psycopg[binary]>=3.2
