@@ -159,3 +159,43 @@ class ErrorOut(BaseModel):
     """Every error answer has this shape."""
 
     error: ErrorBody
+
+
+class NetLine(BaseModel):
+    """Money for one currency, and one PSP when it is in ``by_psp``."""
+
+    currency: str
+    psp: str | None = None
+    charges_minor: int
+    refunds_minor: int = Field(description="Refunded, as a positive number.")
+    net_minor: int = Field(description="Charges minus refunds. Vendor fees are not subtracted.")
+    fees_minor: int
+    charge_count: int
+    refund_count: int
+
+
+class UnsettledLine(BaseModel):
+    """Money whose outcome is not in the ledger."""
+
+    currency: str
+    count: int
+    amount_minor: int
+
+
+class Unsettled(BaseModel):
+    """What finance should chase."""
+
+    payments_needing_reconciliation: list[UnsettledLine]
+    refunds_unknown: list[UnsettledLine]
+
+
+class NetReportOut(BaseModel):
+    """Answer of ``GET /reports/net``."""
+
+    from_: dt.date = Field(alias="from")
+    to: dt.date
+    totals: list[NetLine]
+    by_psp: list[NetLine]
+    unsettled: Unsettled
+
+    model_config = ConfigDict(populate_by_name=True)

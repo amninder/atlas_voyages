@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
-from typing import Any
+import datetime as dt
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
 from atlas_voyages.core.payment_methods import service as payment_methods
 from atlas_voyages.core.payments import service as payments
 from atlas_voyages.core.psp import service as psps
 from atlas_voyages.core.refunds import service as refunds
+from atlas_voyages.core.reports import service as reports
 from atlas_voyages.integrations import CardDetails
 
 from .dependencies import ContextDep, IdempotencyKey
 from .schemas import (
     ErrorOut,
+    NetReportOut,
     PaymentIn,
     PaymentMethodIn,
     PaymentMethodOut,
@@ -133,3 +136,22 @@ def create_refund(
     )
     response.status_code = 201 if created else 200
     return view
+
+
+@router.get(
+    "/reports/net",
+    response_model=NetReportOut,
+    response_model_by_alias=True,
+    responses=_ERRORS,
+    tags=["reports"],
+    summary="Money taken, net of refunds",
+    description="Read from the ledger. UTC days, `to` included, default today. Currencies are never added together. "
+    "`unsettled` lists payments and refunds whose outcome is unknown and so not in the totals.",
+)
+def net_report(
+    ctx: ContextDep,
+    from_: Annotated[dt.date | None, Query(alias="from")] = None,
+    to: dt.date | None = None,
+) -> dict[str, Any]:
+    """Return net money per currency and per PSP."""
+    return reports.net_report(ctx, from_, to)

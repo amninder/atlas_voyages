@@ -464,3 +464,31 @@ class RefundTests(ApiTestCase):
 
         self.stripely.refund = original
         self.assertEqual(self.post(path, {"amount_minor": 1050}).json()["status"], "succeeded")
+
+
+class ReportTests(ApiTestCase):
+    """``GET /v1/reports/net``."""
+
+    def test_net_after_payments_and_a_refund(self) -> None:
+        """The report adds up what the API did, per vendor."""
+        first = self.pay()
+        self.pay(psp="adyenta")
+        self.pay(SYSTEM_ERROR)
+        self.post(f"/payments/{first['id']}/refunds", {"amount_minor": 400})
+
+        report = self.get("/reports/net").json()
+        usd = report["totals"][0]
+
+        self.assertEqual((usd["currency"], usd["charges_minor"], usd["refunds_minor"], usd["net_minor"]), ("USD", 2100, 400, 1700))
+        self.assertEqual({r["psp"]: r["net_minor"] for r in report["by_psp"]}, {"stripely": 650, "adyenta": 1050})
+        self.assertEqual(report["unsettled"]["payments_needing_reconciliation"], [{"currency": "USD", "count": 1, "amount_minor": 1050}])
+        self.assertEqual(report["from"], report["to"])
+
+    def test_dates_and_errors(self) -> None:
+        """Past days are empty, bad dates and backwards ranges are 422, and a key is needed."""
+        self.pay()
+
+        self.assertEqual(self.get("/reports/net?from=2020-01-01&to=2020-01-31").json()["totals"], [])
+        self.assertEqual(self.get("/reports/net?from=nope").status_code, 422)
+        self.assertEqual(self.get("/reports/net?from=2020-02-01&to=2020-01-01").status_code, 422)
+        self.assertEqual(self.client.get("/v1/reports/net").status_code, 401)
