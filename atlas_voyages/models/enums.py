@@ -29,7 +29,12 @@ class PaymentStatus(enum.StrEnum):
 
 
 class AttemptOutcome(enum.StrEnum):
-    """Our own vocabulary for what a PSP answered, the same for every PSP."""
+    """Our own vocabulary for what a PSP answered, the same for every PSP.
+
+    ``UNKNOWN`` means the request may have reached the PSP and may have been processed
+    (a 500, a timeout after sending). ``UNAVAILABLE`` means it certainly did not
+    (connection refused, rate limited), so trying another PSP is always safe.
+    """
 
     SUCCEEDED = "succeeded"
     SOFT_DECLINE = "soft_decline"
@@ -37,6 +42,7 @@ class AttemptOutcome(enum.StrEnum):
     INVALID_REQUEST = "invalid_request"
     AUTH_ERROR = "auth_error"
     UNKNOWN = "unknown"
+    UNAVAILABLE = "unavailable"
 
 
 class RefundStatus(enum.StrEnum):

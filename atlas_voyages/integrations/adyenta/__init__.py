@@ -1,1 +1,5 @@
-"""Adyenta client (SOAP 1.1, see Processor_Integrations/ADYENTA.md)."""
+"""Client of the Adyenta SOAP service."""
+
+from .client import AdyentaClient
+
+__all__ = ["AdyentaClient"]

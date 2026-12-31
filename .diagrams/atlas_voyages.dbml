@@ -20,6 +20,7 @@ Enum attempt_outcome {
   invalid_request
   auth_error
   unknown
+  unavailable
 }
 
 Enum ledger_entry_type {
@@ -71,9 +72,9 @@ Table ledger_entry {
   indexes {
     (refund_id, entry_type) [unique]
     (payment_attempt_id, entry_type) [unique]
-    (psp_code)
-    (occurred_at)
     (payment_id)
+    (occurred_at)
+    (psp_code)
     (currency)
   }
 
@@ -97,11 +98,11 @@ Table payment {
   deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (merchant_reference)
     (region)
     (deleted_at)
     (payment_method_id)
     (status)
+    (merchant_reference)
     (requested_psp_id)
   }
 
@@ -126,8 +127,8 @@ Table payment_attempt {
   deleted_at timestamptz [null, note: 'Soft delete. NULL while alive; the app sets it, the nightly job removes the row. Never DELETE directly.']
 
   indexes {
-    (payment_id, sequence) [unique]
     (psp_id, idempotency_key) [unique]
+    (payment_id, sequence) [unique]
     (payment_method_token_id)
     (deleted_at)
   }

@@ -20,4 +20,4 @@ def init_database(settings: Settings) -> None:
 
 def dispose_database() -> None:
     """Close the sessions and connections of the sandbox database."""
-    database.dispose_database()
+    database.dispose_database(ADYENTA_BIND_KEY)
