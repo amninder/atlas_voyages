@@ -1,1 +1,1 @@
-"""PSP registry: which PSPs are available for a payment, and health tracking."""
+"""PSPs: which exist, which can take a payment and how healthy they look."""

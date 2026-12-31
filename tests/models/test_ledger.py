@@ -66,6 +66,18 @@ class LedgerTests(DomainTestCase):
         with self.assertRaises(sa_exc.IntegrityError):
             db_session.commit()
 
+    def test_one_charge_per_attempt_but_many_refunds(self) -> None:
+        """Partial refunds are separate entries on the same attempt."""
+        from atlas_voyages.models import Refund
+
+        second = Refund(attempt=self.attempt, idempotency_key="refund-key-2", currency="USD", amount_minor=100)
+        db_session.add(second)
+        self.add_entry(entry_type=LedgerEntryType.REFUND, amount_minor=-100, attempt=self.attempt, refund=second)
+        db_session.commit()
+
+        kinds = db_session.scalars(sa.select(LedgerEntry.entry_type).where(LedgerEntry.payment_attempt_id == self.attempt.id)).all()
+        self.assertEqual(sorted(k.value for k in kinds), ["charge", "refund", "refund"])
+
     def test_a_fee_can_sit_next_to_the_charge_of_an_attempt(self) -> None:
         """Different entry types of one attempt do not clash."""
         self.add_entry(entry_type=LedgerEntryType.FEE, amount_minor=-30, attempt=self.attempt)

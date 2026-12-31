@@ -37,6 +37,7 @@ class Refund(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     amount_minor: Mapped[int] = mapped_column(sa.BigInteger)
     psp_refund_id: Mapped[str | None] = mapped_column(sa.String(128))
     reason: Mapped[str | None] = mapped_column(sa.String(255))
+    error_message: Mapped[str | None] = mapped_column(sa.Text)
 
     attempt: Mapped[PaymentAttempt] = relationship(back_populates="refunds")
     ledger_entries: Mapped[list[LedgerEntry]] = relationship(
