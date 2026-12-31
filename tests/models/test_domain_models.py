@@ -1,155 +1,50 @@
 """Tests for the domain models: delete rules, uniqueness and relationships."""
 
-import unittest
+import datetime as dt
 
 import sqlalchemy as sa
 import sqlalchemy.exc as sa_exc
-from sqlalchemy import event
-from sqlalchemy.pool import StaticPool
 
-from atlas_voyages import models
 from atlas_voyages.models import (
-    Booking,
-    BookingItem,
-    Customer,
+    LedgerEntry,
     Payment,
     PaymentAttempt,
     PaymentMethod,
     PaymentMethodToken,
-    Psp,
     PspCurrency,
+    PspRegion,
     Refund,
-    Supplier,
 )
-from atlas_voyages.models.core import Model, configure_engines, db_session, engines
-from atlas_voyages.models.enums import AttemptOutcome, ProductType
+from atlas_voyages.models.core import db_session
+from atlas_voyages.models.enums import Region
 
-TABLES = [getattr(models, name).__table__ for name in models.__all__]
-
-
-def _enable_foreign_keys(dbapi_connection, _record) -> None:
-    """Make SQLite enforce foreign keys, so ON DELETE rules really run."""
-    dbapi_connection.execute("PRAGMA foreign_keys=ON")
-
-
-class DomainTestCase(unittest.TestCase):
-    """Creates the domain tables on in-memory SQLite with foreign keys enforced."""
-
-    def setUp(self) -> None:
-        """Create the engine and the tables, and seed one connected object graph."""
-        configure_engines(
-            {None: "sqlite://"},
-            poolclass=StaticPool,
-            connect_args={"check_same_thread": False},
-        )
-        event.listen(engines[None], "connect", _enable_foreign_keys)
-        engines[None].dispose()
-        Model.metadata.create_all(engines[None], tables=TABLES)
-        self.addCleanup(self._cleanup)
-
-        self.customer = Customer(email="ada@example.com", full_name="Ada Test")
-        self.psp = Psp(code="stripely", name="Stripely")
-        self.other_psp = Psp(code="adyenta", name="Adyenta")
-        self.supplier = Supplier(
-            code="delta", name="Delta", product_type=ProductType.FLIGHT
-        )
-        self.method = PaymentMethod(
-            customer=self.customer, brand="visa", last4="4242", exp_month=8, exp_year=2029
-        )
-        self.token = PaymentMethodToken(
-            payment_method=self.method, psp=self.psp, token="tok_st_test"
-        )
-        self.booking = Booking(
-            reference="BKG-1", customer=self.customer, currency="USD", total_amount_minor=1050
-        )
-        self.item = BookingItem(
-            booking=self.booking,
-            supplier=self.supplier,
-            product_type=ProductType.FLIGHT,
-            description="JFK-LHR",
-            currency="USD",
-            amount_minor=1050,
-        )
-        self.payment = Payment(
-            booking=self.booking,
-            customer=self.customer,
-            requested_psp=self.psp,
-            currency="USD",
-            amount_minor=1050,
-        )
-        self.attempt = PaymentAttempt(
-            payment=self.payment,
-            psp=self.psp,
-            token=self.token,
-            sequence=1,
-            idempotency_key="key-1",
-            currency="USD",
-            amount_minor=1050,
-            outcome=AttemptOutcome.SUCCEEDED,
-            psp_transaction_id="ch_test",
-        )
-        self.refund = Refund(attempt=self.attempt, currency="USD", amount_minor=500)
-        db_session.add_all(
-            [self.other_psp, self.item, self.refund, PspCurrency(psp=self.psp, currency="USD")]
-        )
-        db_session.commit()
-
-    def _cleanup(self) -> None:
-        db_session.remove()
-        Model.metadata.drop_all(engines[None], tables=TABLES)
-        configure_engines({})
-
-    def delete(self, obj: Model) -> None:
-        """Delete a row with SQL, so only the database's ON DELETE rule acts."""
-        table = type(obj).__table__
-        db_session.execute(sa.delete(table).where(table.c.id == obj.id))
-        db_session.commit()
-        db_session.expire_all()
-
-    def count(self, cls: type[Model]) -> int:
-        """Return the number of rows of a model."""
-        return db_session.scalar(sa.select(sa.func.count()).select_from(cls))
+from .support import TABLES, DomainTestCase
 
 
 class DeleteRuleTests(DomainTestCase):
     """ON DELETE CASCADE removes owned rows. ON DELETE SET NULL keeps the row."""
 
-    def test_deleting_customer_cascades_cards_and_nulls_history(self) -> None:
-        """Cards and tokens go. Bookings and payments stay with a NULL customer."""
-        self.delete(self.customer)
+    def test_deleting_card_nulls_the_payment_and_cascades_tokens(self) -> None:
+        """Tokens go. The payment stays for the books with a NULL card."""
+        self.delete(self.method)
 
-        self.assertEqual(self.count(PaymentMethod), 0)
         self.assertEqual(self.count(PaymentMethodToken), 0)
-        self.assertEqual(self.count(Booking), 1)
-        self.assertIsNone(self.booking.customer_id)
         self.assertEqual(self.count(Payment), 1)
-        self.assertIsNone(self.payment.customer_id)
+        self.assertIsNone(self.payment.payment_method_id)
+        self.assertIsNone(self.attempt.payment_method_token_id)
 
-    def test_deleting_booking_cascades_items_and_nulls_payment(self) -> None:
-        """Items go. The payment stays for the books with a NULL booking."""
-        self.delete(self.booking)
-
-        self.assertEqual(self.count(BookingItem), 0)
-        self.assertEqual(self.count(Payment), 1)
-        self.assertIsNone(self.payment.booking_id)
-
-    def test_deleting_supplier_nulls_item(self) -> None:
-        """The booking item stays and loses its supplier."""
-        self.delete(self.supplier)
-
-        self.assertEqual(self.count(BookingItem), 1)
-        self.assertIsNone(self.item.supplier_id)
-
-    def test_deleting_psp_cascades_tokens_and_nulls_history(self) -> None:
-        """Tokens and currencies go. Attempts and payments stay with a NULL PSP."""
+    def test_deleting_psp_cascades_owned_rows_and_nulls_history(self) -> None:
+        """Tokens, currencies and regions go. Attempts, payments and the ledger stay."""
         self.delete(self.psp)
 
         self.assertEqual(self.count(PaymentMethodToken), 0)
-        self.assertEqual(self.count(PspCurrency), 0)
+        self.assertEqual((self.count(PspCurrency), self.count(PspRegion)), (0, 0))
         self.assertEqual(self.count(PaymentAttempt), 1)
         self.assertIsNone(self.attempt.psp_id)
-        self.assertIsNone(self.attempt.payment_method_token_id)
         self.assertIsNone(self.payment.requested_psp_id)
+        self.assertEqual(self.count(LedgerEntry), 2)
+        self.assertIsNone(self.charge_entry.psp_id)
+        self.assertEqual(self.charge_entry.psp_code, "stripely")
 
     def test_deleting_token_nulls_attempt(self) -> None:
         """The attempt stays and loses its token."""
@@ -158,12 +53,21 @@ class DeleteRuleTests(DomainTestCase):
         self.assertEqual(self.count(PaymentAttempt), 1)
         self.assertIsNone(self.attempt.payment_method_token_id)
 
-    def test_deleting_payment_cascades_attempts_and_refunds(self) -> None:
-        """Attempts and their refunds go with the payment."""
+    def test_deleting_payment_cascades_attempts_and_refunds_but_keeps_the_ledger(self) -> None:
+        """Attempts and their refunds go. Ledger entries stay with NULL links."""
         self.delete(self.payment)
 
-        self.assertEqual(self.count(PaymentAttempt), 0)
-        self.assertEqual(self.count(Refund), 0)
+        self.assertEqual((self.count(PaymentAttempt), self.count(Refund)), (0, 0))
+        self.assertEqual(self.count(LedgerEntry), 2)
+
+        for entry in (self.charge_entry, self.refund_entry):
+            self.assertEqual(
+                (entry.payment_id, entry.payment_attempt_id, entry.refund_id), (None, None, None)
+            )
+
+        self.assertEqual(
+            db_session.scalar(sa.select(sa.func.sum(LedgerEntry.amount_minor))), 550
+        )
 
     def test_every_foreign_key_has_an_explicit_delete_rule(self) -> None:
         """No foreign key is left on the database default (NO ACTION)."""
@@ -172,37 +76,54 @@ class DeleteRuleTests(DomainTestCase):
                 with self.subTest(table=table.name, column=fk.parent.name):
                     self.assertIn(fk.ondelete, {"CASCADE", "SET NULL", "RESTRICT"})
 
+    def test_ledger_links_never_cascade(self) -> None:
+        """Nothing a ledger entry points at can delete the entry."""
+        for fk in LedgerEntry.__table__.foreign_keys:
+            with self.subTest(column=fk.parent.name):
+                self.assertEqual(fk.ondelete, "SET NULL")
+
 
 class ConstraintTests(DomainTestCase):
-    """Uniqueness rules that keep PSP data consistent."""
+    """Uniqueness and check rules that keep the data consistent."""
+
+    def commit_fails(self) -> None:
+        """Assert that committing the pending objects violates a constraint."""
+        with self.assertRaises(sa_exc.IntegrityError):
+            db_session.commit()
+
+        db_session.rollback()
+
+    def payment_args(self, **overrides) -> dict:
+        """Return valid arguments for a second payment."""
+        args = {
+            "idempotency_key": "pay-key-2", "merchant_reference": "BKG-2", "region": Region.EU,
+            "currency": "EUR", "amount_minor": 100,
+            "deadline_at": dt.datetime(2026, 8, 10, 12, 5, tzinfo=dt.UTC),
+        }  # fmt: skip
+        args.update(overrides)
+        return args
 
     def test_one_token_per_card_and_psp(self) -> None:
         """A card cannot have two tokens at the same PSP."""
         db_session.add(
             PaymentMethodToken(payment_method=self.method, psp=self.psp, token="tok_other")
         )
-
-        with self.assertRaises(sa_exc.IntegrityError):
-            db_session.commit()
+        self.commit_fails()
 
     def test_same_token_cannot_belong_to_two_cards(self) -> None:
         """A PSP token identifies one card only."""
-        other = PaymentMethod(
-            customer=self.customer, brand="visa", last4="1111", exp_month=1, exp_year=2030
-        )
+        other = PaymentMethod(brand="visa", last4="1111", exp_month=1, exp_year=2030)
         db_session.add(PaymentMethodToken(payment_method=other, psp=self.psp, token="tok_st_test"))
+        self.commit_fails()
 
-        with self.assertRaises(sa_exc.IntegrityError):
-            db_session.commit()
-
-    def test_idempotency_key_is_unique_per_psp(self) -> None:
+    def test_attempt_idempotency_key_is_unique_per_psp(self) -> None:
         """Reusing a key at the same PSP is rejected, at another PSP it is fine."""
         db_session.add(
             PaymentAttempt(
                 payment=self.payment, psp=self.other_psp, sequence=2,
                 idempotency_key="key-1", currency="USD", amount_minor=1050,
             )
-        )
+        )  # fmt: skip
         db_session.commit()
 
         db_session.add(
@@ -210,10 +131,8 @@ class ConstraintTests(DomainTestCase):
                 payment=self.payment, psp=self.psp, sequence=3,
                 idempotency_key="key-1", currency="USD", amount_minor=1050,
             )
-        )
-
-        with self.assertRaises(sa_exc.IntegrityError):
-            db_session.commit()
+        )  # fmt: skip
+        self.commit_fails()
 
     def test_attempt_sequence_is_unique_per_payment(self) -> None:
         """Two attempts of one payment cannot share a sequence number."""
@@ -222,35 +141,44 @@ class ConstraintTests(DomainTestCase):
                 payment=self.payment, psp=self.other_psp, sequence=1,
                 idempotency_key="key-2", currency="USD", amount_minor=1050,
             )
+        )  # fmt: skip
+        self.commit_fails()
+
+    def test_payment_idempotency_key_is_unique(self) -> None:
+        """A retried request cannot create a second payment."""
+        db_session.add(Payment(**self.payment_args(idempotency_key="pay-key-1")))
+        self.commit_fails()
+
+    def test_payment_amount_must_be_positive(self) -> None:
+        """Zero and negative amounts are refused by the database."""
+        for amount in (0, -5):
+            with self.subTest(amount=amount):
+                db_session.add(Payment(**self.payment_args(amount_minor=amount)))
+                self.commit_fails()
+
+    def test_refund_idempotency_key_is_unique(self) -> None:
+        """A retried refund request cannot create a second refund."""
+        db_session.add(
+            Refund(attempt=self.attempt, idempotency_key="refund-key-1", currency="USD", amount_minor=1)
         )
-
-        with self.assertRaises(sa_exc.IntegrityError):
-            db_session.commit()
-
-    def test_booking_reference_is_unique(self) -> None:
-        """A booking reference identifies one booking."""
-        db_session.add(Booking(reference="BKG-1", currency="USD", total_amount_minor=1))
-
-        with self.assertRaises(sa_exc.IntegrityError):
-            db_session.commit()
+        self.commit_fails()
 
 
 class RelationshipTests(DomainTestCase):
     """The ORM relationships line up with the foreign keys."""
 
     def test_navigation(self) -> None:
-        """Walk from a refund up to the customer and down to the token."""
-        self.assertIs(self.refund.attempt.payment.booking.customer, self.customer)
-        self.assertEqual(self.customer.payment_methods[0].tokens[0].token, "tok_st_test")
+        """Walk from a refund up to the card and down to the token and ledger."""
+        self.assertIs(self.refund.attempt.payment.payment_method, self.method)
+        self.assertEqual(self.method.tokens[0].token, "tok_st_test")
         self.assertEqual([a.sequence for a in self.payment.attempts], [1])
+        self.assertEqual(len(self.payment.ledger_entries), 2)
+        self.assertEqual(self.refund.ledger_entries, [self.refund_entry])
+        self.assertEqual(self.psp.regions[0].region, Region.US)
 
     def test_defaults_come_from_the_database(self) -> None:
-        """Status and priority defaults are set by the database."""
-        self.assertEqual(self.booking.status, "pending")
+        """Status, fallback and priority defaults are set by the database."""
         self.assertEqual(self.payment.status, "pending")
+        self.assertFalse(self.payment.allow_fallback)
         self.assertEqual(self.psp.priority, 100)
         self.assertTrue(self.psp.is_enabled)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,0 +1,85 @@
+// Stripely sandbox data model (separate 'stripely' database). Source of truth for the database design.
+// Regenerate or edit together with atlas_voyages/models/. Delete rules are shown on
+// every reference: cascade = owned child rows go with the parent,
+// set null = the row is kept and loses the link, restrict = block the delete.
+// Money is stored as integer minor units (1050 = 10.50) plus an ISO 4217 currency.
+// Soft delete: tables with deleted_at are never deleted by the app. The app sets
+// deleted_at, reads hide those rows, and the nightly purge job removes them for good.
+// Unique values that must be reusable after a soft delete use partial unique indexes
+// (note: deleted_at IS NULL).
+
+Project stripely_sandbox {
+  database_type: 'PostgreSQL'
+  Note: 'Data of the simulated Stripely processor. Not part of the gateway database.'
+}
+
+Enum card_behavior {
+  succeed
+  insufficient_funds
+  stolen_card
+  api_error
+  hang
+}
+
+Table stripely_charge {
+  id varchar(64) [pk]
+  source varchar(64) [not null, ref: > stripely_token.id, delete: restrict]
+  amount bigint [not null]
+  currency varchar(3) [not null]
+  reference varchar(255) [not null]
+  status varchar(16) [not null]
+  created bigint [not null]
+
+  indexes {
+    (source)
+  }
+
+  Note: 'A successful charge. A token that was charged cannot be deleted (RESTRICT).'
+}
+
+Table stripely_idempotency_key {
+  key varchar(255) [pk]
+  status_code smallint [not null]
+  response jsonb [not null]
+  charge_id varchar(64) [null, ref: > stripely_charge.id, delete: set null]
+  created bigint [not null]
+
+  indexes {
+    (charge_id)
+  }
+
+  Note: 'The stored answer for an Idempotency-Key, replayed for 24 hours. charge_id is set to NULL if the charge is deleted, so the answer survives.'
+}
+
+Table stripely_refund {
+  id varchar(64) [pk]
+  charge_id varchar(64) [not null, ref: > stripely_charge.id, delete: cascade]
+  amount bigint [not null]
+  status varchar(16) [not null]
+  created bigint [not null]
+
+  indexes {
+    (charge_id)
+  }
+
+  Note: 'A refund of a charge. It is owned by the charge and goes with it (CASCADE).'
+}
+
+Table stripely_token {
+  id varchar(64) [pk]
+  brand varchar(32) [not null]
+  last4 varchar(4) [not null]
+  exp_month smallint [not null]
+  exp_year smallint [not null]
+  fingerprint varchar(64) [not null]
+  behavior card_behavior [not null]
+  pan_ciphertext bytea [not null]
+  pan_nonce bytea [not null]
+  created bigint [not null]
+
+  indexes {
+    (fingerprint)
+  }
+
+  Note: 'A tokenized card. The card number is stored encrypted, the CVC never is. behavior is decided from the card number when the token is created, so a charge never has to decrypt the number.'
+}

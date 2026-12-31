@@ -7,27 +7,27 @@ import typing as t
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .core import Model
+from .core import Model, SoftDeleteMixin, active_unique_index
 from .mixins import BIG_ID, IdMixin, TimestampMixin
 
 if t.TYPE_CHECKING:
-    from .customer import Customer
-    from .payment import PaymentAttempt
+    from .payment import Payment, PaymentAttempt
     from .psp import Psp
 
 
-class PaymentMethod(IdMixin, TimestampMixin, Model):
-    """A customer's card. Holds display data only, never the card number or CVC."""
+class PaymentMethod(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
+    """A card of Atlas's traveller. Holds display data only, never the card number or CVC."""
 
-    customer_id: Mapped[int] = mapped_column(
-        BIG_ID, sa.ForeignKey("customer.id", ondelete="CASCADE"), index=True
-    )
+    __soft_delete_cascade__ = ("tokens",)
+
     brand: Mapped[str] = mapped_column(sa.String(32))
     last4: Mapped[str] = mapped_column(sa.String(4))
     exp_month: Mapped[int] = mapped_column(sa.SmallInteger)
     exp_year: Mapped[int] = mapped_column(sa.SmallInteger)
 
-    customer: Mapped[Customer] = relationship(back_populates="payment_methods")
+    payments: Mapped[list[Payment]] = relationship(
+        back_populates="payment_method", passive_deletes=True
+    )
     tokens: Mapped[list[PaymentMethodToken]] = relationship(
         back_populates="payment_method",
         cascade="all, delete-orphan",
@@ -35,15 +35,17 @@ class PaymentMethod(IdMixin, TimestampMixin, Model):
     )
 
 
-class PaymentMethodToken(IdMixin, TimestampMixin, Model):
+class PaymentMethodToken(IdMixin, TimestampMixin, SoftDeleteMixin, Model):
     """The alias one PSP issued for a card.
 
     A token only works at the PSP that issued it, so a card has at most one per PSP.
     """
 
     __table_args__ = (
-        sa.UniqueConstraint("payment_method_id", "psp_id"),
-        sa.UniqueConstraint("psp_id", "token"),
+        active_unique_index(
+            "uq_payment_method_token_method_psp_active", "payment_method_id", "psp_id"
+        ),
+        active_unique_index("uq_payment_method_token_psp_token_active", "psp_id", "token"),
     )
 
     payment_method_id: Mapped[int] = mapped_column(

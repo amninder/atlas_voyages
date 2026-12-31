@@ -8,6 +8,7 @@ from collections.abc import Mapping
 import sqlalchemy as sa
 import sqlalchemy.exc as sa_exc
 import sqlalchemy.orm as sa_orm
+from sqlalchemy.pool import StaticPool
 
 from .metadata import get_metadata
 from .model import BindMixin, NameMixin, ReprMixin
@@ -23,7 +24,18 @@ class Model(BindMixin, NameMixin, ReprMixin, sa_orm.DeclarativeBase):
 engines: dict[str | None, sa.engine.Engine] = {}
 
 
-def configure_engines(urls: Mapping[str | None, str], **engine_options: t.Any) -> None:
+IN_MEMORY_SQLITE_URL = "sqlite://"
+"""URL of the default engine when ``configure_engines`` is called with no URLs."""
+
+_IN_MEMORY_SQLITE_OPTIONS: dict[str, t.Any] = {
+    "poolclass": StaticPool,
+    "connect_args": {"check_same_thread": False},
+}
+
+
+def configure_engines(
+    urls: Mapping[str | None, str] | None = None, **engine_options: t.Any
+) -> None:
     """Create one engine per bind key and store them in ``engines``.
 
     Call this once at start-up, before the first query. Engines that were created
@@ -31,8 +43,17 @@ def configure_engines(urls: Mapping[str | None, str], **engine_options: t.Any) -
 
     Args:
         urls: Database URL for each bind key, such as ``{None: "...", "audit": "..."}``.
-        **engine_options: Passed to ``sqlalchemy.create_engine`` for every engine.
+            When ``None`` (the default), a single default engine is made for an
+            in-memory SQLite database that every thread and connection shares. An
+            empty mapping creates no engines, which clears them.
+        **engine_options: Passed to ``sqlalchemy.create_engine`` for every engine. For
+            the in-memory default they replace ``poolclass=StaticPool`` and
+            ``connect_args={"check_same_thread": False}``.
     """
+    if urls is None:
+        urls = {None: IN_MEMORY_SQLITE_URL}
+        engine_options = {**_IN_MEMORY_SQLITE_OPTIONS, **engine_options}
+
     for engine in engines.values():
         engine.dispose()
 
