@@ -46,11 +46,17 @@ class AttemptOutcome(enum.StrEnum):
 
 
 class RefundStatus(enum.StrEnum):
-    """Lifecycle of a refund."""
+    """Lifecycle of a refund.
+
+    ``PENDING`` is a refund that is being sent. ``UNKNOWN`` is one whose outcome is not
+    known (a timeout, a 500): it is never sent again, and it still counts against the
+    refundable amount until someone reconciles it. ``FAILED`` released its amount.
+    """
 
     PENDING = "pending"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    UNKNOWN = "unknown"
 
 
 class PspHealthStatus(enum.StrEnum):

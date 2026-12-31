@@ -1,1 +1,1 @@
-"""Refund use cases."""
+"""Refunds: capped at what is left, idempotent, never sent twice."""

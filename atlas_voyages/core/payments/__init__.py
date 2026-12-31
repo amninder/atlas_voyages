@@ -1,1 +1,1 @@
-"""Charging: PSP selection, attempts, fallback and idempotency."""
+"""Charging: PSP selection, attempts, failover and idempotency."""

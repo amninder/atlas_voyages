@@ -36,8 +36,9 @@ class LedgerImmutableError(Exception):
 class LedgerEntry(IdMixin, Model):
     """One money movement, in minor units of one currency.
 
-    A charge must be positive and a refund or fee negative. At most one entry of a
-    type exists per attempt and per refund, so a retried posting cannot double-count.
+    A charge must be positive and a refund or fee negative. An attempt has at most one
+    charge entry, and a refund has at most one entry of each type, so a retried posting
+    cannot double-count. An attempt can have many refund entries, one per partial refund.
     """
 
     __table_args__ = (
@@ -46,7 +47,13 @@ class LedgerEntry(IdMixin, Model):
             " OR (entry_type IN ('refund', 'fee') AND amount_minor < 0)",
             name="sign_matches_type",
         ),
-        sa.UniqueConstraint("payment_attempt_id", "entry_type"),
+        sa.Index(
+            "uq_ledger_entry_one_charge_per_attempt",
+            "payment_attempt_id",
+            unique=True,
+            postgresql_where=sa.text("entry_type = 'charge'"),
+            sqlite_where=sa.text("entry_type = 'charge'"),
+        ),
         sa.UniqueConstraint("refund_id", "entry_type"),
     )
 
